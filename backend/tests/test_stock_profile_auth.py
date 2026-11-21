@@ -1,12 +1,13 @@
 import uuid
+from datetime import UTC, datetime, timedelta
 
-import httpx
+import jwt
 import pytest
-from postgrest import APIError
 
 from app.config import get_settings
 from app.errors import AppError
-from app.services.supabase_auth import SupabaseAuthClient
+from app.services.auth import AuthService
+from tests.pg_errors import pg_error
 
 RECIPE = "aaaaaaaa-0000-0000-0000-000000000001"
 
@@ -22,10 +23,10 @@ def test_consume_ok(client, stock_repo):
     assert resp.json()["consumed"][0]["remaining"] == 700.0
 
 
-@pytest.mark.parametrize(("pg_code", "status"), [("PT409", 409), ("PT422", 422), ("PT404", 404)])
-def test_consume_errors_from_sql_function(client, stock_repo, pg_code, status):
+@pytest.mark.parametrize(("sqlstate", "status"), [("PT409", 409), ("PT422", 422), ("PT404", 404)])
+def test_consume_errors_from_sql_function(client, stock_repo, sqlstate, status):
     msg = "Ingrédient « Oeufs » : stock insuffisant (4.00 unit disponibles, 10.00 unit requis)"
-    stock_repo.error = APIError({"code": pg_code, "message": msg})
+    stock_repo.error = pg_error(sqlstate, msg)
     resp = client.post(f"/api/v1/recipes/{RECIPE}/consume")
     assert resp.status_code == status
     assert resp.json()["error"]["message"] == msg
@@ -42,49 +43,48 @@ def test_profile(client):
     assert client.patch("/api/v1/profile", json={"household_size": None}).status_code == 422
 
 
-# --- Client Supabase Auth (HTTP simulé) ----------------------------------------
+# --- Jetons d'accès (sans base) ------------------------------------------------
 
-def _auth_client(handler) -> SupabaseAuthClient:
-    return SupabaseAuthClient(get_settings(), httpx.Client(transport=httpx.MockTransport(handler)))
-
-
-SESSION = {
-    "access_token": "jwt", "refresh_token": "r", "expires_in": 3600, "token_type": "bearer",
-    "user": {"id": "11111111-1111-1111-1111-111111111111", "email": "a@x.dev"},
-}
+def _service() -> AuthService:
+    return AuthService(db=None, settings=get_settings())  # type: ignore[arg-type]
 
 
-def test_sign_in_success_and_request_shape():
-    seen = {}
-
-    def handler(req: httpx.Request) -> httpx.Response:
-        seen["url"], seen["apikey"] = str(req.url), req.headers["apikey"]
-        return httpx.Response(200, json=SESSION)
-
-    session = _auth_client(handler).sign_in("a@x.dev", "secret123")
-    assert session.access_token == "jwt"
-    assert seen["url"].endswith("/auth/v1/token?grant_type=password")
-    assert seen["apikey"] == get_settings().supabase_anon_key
+def _token(**overrides) -> str:
+    now = datetime.now(UTC)
+    claims = {"sub": str(uuid.uuid4()), "email": "a@x.dev", "type": "access", "iss": "fridgewise",
+              "iat": now, "exp": now + timedelta(minutes=5), **overrides}
+    return jwt.encode(claims, get_settings().jwt_secret.get_secret_value(), algorithm="HS256")
 
 
-def test_sign_in_bad_credentials_is_401():
-    handler = lambda _: httpx.Response(400, json={"error_code": "invalid_credentials", "msg": "Invalid login credentials"})
+def test_valid_token():
+    sub = str(uuid.uuid4())
+    assert str(_service().verify_access_token(_token(sub=sub)).id) == sub
+
+
+@pytest.mark.parametrize("token", [
+    _token(exp=datetime.now(UTC) - timedelta(seconds=1)),            # expiré
+    _token(type="refresh"),                                           # mauvais type
+    _token(iss="autre"),                                              # mauvais émetteur
+    jwt.encode({"sub": "x", "type": "access", "iss": "fridgewise", "iat": 0, "exp": 9999999999},
+               "une-autre-cle-secrete-de-plus-de-32-caracteres", algorithm="HS256"),  # mauvaise signature
+    "pas-un-jwt",
+])
+def test_rejected_tokens(token):
     with pytest.raises(AppError) as exc:
-        _auth_client(handler).sign_in("a@x.dev", "wrong")
+        _service().verify_access_token(token)
     assert exc.value.status == 401
 
 
-def test_sign_up_with_email_confirmation():
-    handler = lambda _: httpx.Response(200, json={"id": "11111111-1111-1111-1111-111111111111", "email": "a@x.dev"})
-    res = _auth_client(handler).sign_up("a@x.dev", "secret123", "Alice")
-    assert res.email_confirmation_required and res.session is None
+def test_alg_none_rejected():
+    forged = jwt.encode({"sub": str(uuid.uuid4()), "type": "access", "iss": "fridgewise",
+                         "iat": 0, "exp": 9999999999}, key=None, algorithm="none")
+    with pytest.raises(AppError):
+        _service().verify_access_token(forged)
 
 
-def test_get_user_invalid_token():
-    handler = lambda _: httpx.Response(401, json={"msg": "invalid JWT"})
-    with pytest.raises(AppError) as exc:
-        _auth_client(handler).get_user("bad")
-    assert exc.value.status == 401
+def test_bearer_endpoint_rejects_forged_token(anon_client):
+    resp = anon_client.get("/api/v1/auth/me", headers={"Authorization": "Bearer pas-un-jwt"})
+    assert resp.status_code == 401
 
 
 def test_login_endpoint_validation(anon_client):

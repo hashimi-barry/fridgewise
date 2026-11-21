@@ -321,11 +321,11 @@ revoke insert, update, delete on public.stock_movements from authenticated;
 -- -----------------------------------------------------------------------------
 -- 5. Consommation d'une recette (transaction unique)
 -- -----------------------------------------------------------------------------
--- Appelée par le backend via POST /rest/v1/rpc/consume_recipe.
+-- Appelée par le backend (POST /api/v1/recipes/{id}/consume).
 -- SECURITY INVOKER : les politiques RLS s'appliquent, un utilisateur ne peut
 -- consommer que ses recettes et ses lots.
 -- Tout ou rien : si un seul ingrédient pose problème, rien n'est décrémenté.
--- Codes d'erreur PTxxx : PostgREST renvoie directement le statut HTTP xxx.
+-- Codes d'erreur PTxxx : le backend renvoie le statut HTTP xxx avec le message.
 create or replace function public.consume_recipe(p_recipe_id uuid)
 returns jsonb
 language plpgsql

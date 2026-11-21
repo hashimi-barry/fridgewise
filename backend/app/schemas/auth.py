@@ -8,14 +8,14 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 class SignUpRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: EmailStr
-    password: str = Field(min_length=8, max_length=72)
+    password: str = Field(min_length=8, max_length=128)
     display_name: str | None = Field(default=None, max_length=80)
 
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: EmailStr
-    password: str = Field(min_length=1, max_length=72)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class RefreshRequest(BaseModel):
@@ -38,6 +38,6 @@ class AuthSession(BaseModel):
 
 class SignUpResponse(BaseModel):
     user: AuthUser
-    # null si la confirmation par courriel est activée dans Supabase
+    # Toujours false en local (pas de confirmation par courriel) ; gardé pour un futur déploiement
     session: AuthSession | None
     email_confirmation_required: bool

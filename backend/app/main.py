@@ -1,6 +1,6 @@
 """Point d'entrée de l'API FridgeWise.
 
-Lancer en local (depuis backend/) :
+Lancer en local (depuis backend/, base démarrée avec `docker compose up -d`) :
     uvicorn app.main:app --reload
 Documentation interactive : http://localhost:8000/docs
 """
@@ -11,29 +11,34 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import httpx
 from fastapi import FastAPI
 
 from app.config import get_settings
+from app.db import Database, create_pool
 from app.errors import register_error_handlers
 from app.routers import auth, inventory, profile, stock
 
 logging.basicConfig(level=logging.INFO)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    settings = get_settings()
-    # Un seul client HTTP partagé (pool de connexions vers Supabase)
-    app.state.http = httpx.Client(timeout=settings.http_timeout_seconds)
-    try:
-        yield
-    finally:
-        app.state.http.close()
+def create_app(database: Database | None = None) -> FastAPI:
+    """`database` permet aux tests de fournir leur propre base (ou aucune)."""
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if database is not None:
+            app.state.db = database
+            yield
+            return
+        settings = get_settings()
+        pool = create_pool(settings.database_url, settings.db_pool_max_size)
+        app.state.db = Database(pool)
+        try:
+            yield
+        finally:
+            pool.close()
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="FridgeWise API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="FridgeWise API", version="0.2.0", lifespan=lifespan)
     register_error_handlers(app)
     app.include_router(auth.router)
     app.include_router(profile.router)

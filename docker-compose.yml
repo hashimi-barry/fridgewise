@@ -1,0 +1,29 @@
+# Base de données locale de FridgeWise.
+#   docker compose up -d        démarrer (migrations + données démo au 1er démarrage)
+#   docker compose down         arrêter (les données sont conservées)
+#   docker compose down -v      tout effacer (à faire après une nouvelle migration)
+services:
+  db:
+    image: postgres:16
+    container_name: fridgewise-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fridgewise
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:-fridgewise_dev}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/migrations:/migrations:ro
+      - ./database/seed.sql:/seed/seed.sql:ro
+      - ./database/docker/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fridgewise"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

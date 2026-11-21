@@ -1,0 +1,4 @@
+# Les scripts shell doivent garder des fins de ligne Unix, même sous Windows,
+# sinon le conteneur PostgreSQL ne peut pas les exécuter.
+*.sh text eol=lf
+*.sql text eol=lf

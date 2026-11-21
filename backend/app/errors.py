@@ -10,11 +10,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import httpx
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from postgrest import APIError
+from psycopg_pool import PoolTimeout
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("fridgewise")
@@ -28,8 +28,7 @@ _STATUS_CODES = {
     422: "validation_error",
     429: "rate_limited",
     500: "internal_error",
-    502: "database_error",
-    503: "upstream_unavailable",
+    503: "database_unavailable",
 }
 
 
@@ -49,27 +48,25 @@ def error_response(status: int, code: str, message: str, details: Any = None) ->
     )
 
 
-def map_postgrest_error(exc: APIError) -> AppError:
-    """Traduit une erreur PostgREST/PostgreSQL en erreur API."""
-    code = str(exc.code or "")
-    message = exc.message or "Erreur de base de données"
+def map_db_error(exc: psycopg.Error) -> AppError:
+    """Traduit une erreur PostgreSQL en erreur API (sans divulguer les détails internes)."""
+    sqlstate = exc.sqlstate or ""
+    message = (exc.diag.message_primary if exc.diag else None) or "Erreur de base de données"
 
     # Erreurs levées volontairement dans les fonctions SQL : errcode 'PTxxx' => HTTP xxx
-    if code.startswith("PT") and code[2:].isdigit():
-        status = int(code[2:])
+    if sqlstate.startswith("PT") and sqlstate[2:].isdigit():
+        status = int(sqlstate[2:])
         return AppError(status, _STATUS_CODES.get(status, "error"), message)
 
-    if code in {"PGRST301", "PGRST302", "PGRST303"}:
-        return AppError(401, "unauthenticated", "Jeton invalide ou expiré")
-    if code == "PGRST116":
-        return AppError(404, "not_found", "Ressource introuvable")
-    if code == "42501":  # RLS ou privilège insuffisant
+    if sqlstate == "42501":  # RLS ou privilège insuffisant
         return AppError(403, "forbidden", "Action non autorisée sur cette ressource")
-    if code in {"23502", "23503", "23514", "22P02", "22003", "23505"}:
+    if sqlstate[:2] in {"22", "23"}:  # données invalides, contraintes
         return AppError(422, "constraint_violation", "Données refusées par la base", details=message)
+    if isinstance(exc, psycopg.OperationalError) or sqlstate.startswith("08"):
+        return AppError(503, "database_unavailable", "Base de données injoignable")
 
-    logger.error("Erreur PostgREST non gérée: code=%s message=%s details=%s", code, message, exc.details)
-    return AppError(502, "database_error", "Erreur lors de l'accès à la base de données")
+    logger.error("Erreur PostgreSQL non gérée: sqlstate=%s message=%s", sqlstate, message)
+    return AppError(500, "database_error", "Erreur lors de l'accès à la base de données")
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -77,9 +74,9 @@ def register_error_handlers(app: FastAPI) -> None:
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
         return error_response(exc.status, exc.code, exc.message, exc.details)
 
-    @app.exception_handler(APIError)
-    async def _postgrest_error(_: Request, exc: APIError) -> JSONResponse:
-        err = map_postgrest_error(exc)
+    @app.exception_handler(psycopg.Error)
+    async def _db_error(_: Request, exc: psycopg.Error) -> JSONResponse:
+        err = map_db_error(exc)
         return error_response(err.status, err.code, err.message, err.details)
 
     @app.exception_handler(RequestValidationError)
@@ -98,10 +95,10 @@ def register_error_handlers(app: FastAPI) -> None:
         code = _STATUS_CODES.get(exc.status_code, "error")
         return error_response(exc.status_code, code, str(exc.detail))
 
-    @app.exception_handler(httpx.HTTPError)
-    async def _upstream_error(_: Request, exc: httpx.HTTPError) -> JSONResponse:
-        logger.error("Supabase injoignable: %r", exc)
-        return error_response(503, "upstream_unavailable", "Service de données momentanément indisponible")
+    @app.exception_handler(PoolTimeout)
+    async def _pool_timeout(_: Request, exc: PoolTimeout) -> JSONResponse:
+        logger.error("Aucune connexion disponible: %r", exc)
+        return error_response(503, "database_unavailable", "Base de données momentanément indisponible")
 
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
