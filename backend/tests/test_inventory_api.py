@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from postgrest import APIError
+from tests.pg_errors import pg_error
 
 from app.services.dates import today
 
@@ -97,13 +97,13 @@ def test_requires_bearer_token(anon_client):
 
 def test_database_errors_are_mapped(client, inventory_repo):
     def boom(**_):
-        raise APIError({"code": "42501", "message": "new row violates row-level security policy"})
+        raise pg_error("42501", "new row violates row-level security policy")
     inventory_repo.list = boom
     resp = client.get("/api/v1/inventory")
     assert resp.status_code == 403 and resp.json()["error"]["code"] == "forbidden"
 
     def unknown(**_):
-        raise APIError({"code": "XX000", "message": "secret internals"})
+        raise pg_error("XX000", "secret internals")
     inventory_repo.list = unknown
     resp = client.get("/api/v1/inventory")
-    assert resp.status_code == 502 and "secret" not in resp.text
+    assert resp.status_code == 500 and "secret" not in resp.text

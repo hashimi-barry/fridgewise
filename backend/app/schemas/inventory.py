@@ -75,7 +75,7 @@ class InventoryItemCreate(BaseModel):
 
     def row(self) -> dict[str, Any]:
         """Ligne à insérer (user_id est rempli par la base via auth.uid())."""
-        return self.model_dump(mode="json")
+        return self.model_dump()
 
 
 class InventoryBatchCreate(BaseModel):
@@ -119,8 +119,8 @@ class InventoryItemUpdate(BaseModel):
         return _check_expiry(v)
 
     def changes(self) -> dict[str, Any]:
-        """Champs à écrire en base (JSON-sérialisables)."""
-        return self.model_dump(mode="json", exclude_unset=True)
+        """Champs à écrire en base (seulement ceux envoyés par le client)."""
+        return self.model_dump(exclude_unset=True)
 
 
 class InventoryItem(BaseModel):

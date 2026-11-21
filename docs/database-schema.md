@@ -1,11 +1,16 @@
 # FridgeWise — Schéma de la base de données
 
-Source de vérité : `database/migrations/0001_init.sql` (PostgreSQL via Supabase).
+Source de vérité : `database/migrations/` (PostgreSQL 16 dans Docker, voir `docker-compose.yml`).
+
+| Migration | Contenu |
+|---|---|
+| `0000_local_auth.sql` | rôles `anon`, `authenticated`, `fridgewise_api` ; schéma `auth` (comptes, sessions, `auth.uid()`) |
+| `0001_init.sql` | tables de l'application, triggers, RLS, `consume_recipe()` |
 
 ## Vue d'ensemble
 
 ```
-auth.users (Supabase)
+auth.users (0000)
    │ 1─1  profiles               préférences, temps max, taille du foyer
    │ 1─n  inventory_items        un lot par ligne (quantité, unité, péremption)
    │ 1─n  recipes ──1─n recipe_ingredients ──n─0..1 inventory_items
@@ -69,20 +74,30 @@ RLS : impossible de lier un ingrédient à un lot ou à une recette d'un autre u
 `item_id` (sans clé étrangère : le lot peut être supprimé), `item_name`, `delta` (+/−), `unit`, `reason` (`add`, `adjust`, `consume`, `discard`), `recipe_id`.
 Alimentée par un trigger sur `inventory_items` → permet plus tard des statistiques anti-gaspillage (quantités jetées vs consommées).
 
+## Schéma `auth` (0000)
+
+| Table | Contenu |
+|---|---|
+| `auth.users` | `id`, `email` (minuscules, unique), `password_hash` (argon2id), `raw_user_meta_data`, `last_sign_in_at` |
+| `auth.refresh_tokens` | `token_hash` (SHA-256 du jeton), `expires_at`, `revoked_at` — rotation à chaque usage |
+
 ## Sécurité
 
-- **RLS activée sur toutes les tables** : chaque politique compare `user_id` à `auth.uid()`.
-- `anon` n'a aucun droit sur les tables ni sur `consume_recipe`.
-- Le backend utilise la clé **anon** + le **jeton de l'utilisateur** : la RLS s'applique même si le backend a un bogue. La clé `service_role` n'est jamais utilisée par l'API.
+- **Trois rôles.** `fridgewise_api` : rôle de connexion du backend, `NOINHERIT`, **aucun droit** sur les tables `public` ; il ne gère que `auth.users` et `auth.refresh_tokens`. `authenticated` : rôle pris (`SET LOCAL ROLE`) le temps d'une transaction pour un utilisateur donné ; c'est lui que visent les politiques RLS. `anon` : aucun droit.
+- **RLS activée sur toutes les tables** : chaque politique compare `user_id` à `auth.uid()`, qui lit l'identifiant placé par le backend dans la transaction (`set_config('request.jwt.claim.sub', …, true)`). Ce réglage disparaît à la fin de la transaction.
+- `authenticated` ne peut pas lire `auth.users` (mots de passe) ni les sessions.
 - `stock_movements` n'est modifiable que par le trigger (`security definer`).
+- Compatibilité : `0001_init.sql` fonctionne aussi tel quel sur Supabase, si l'équipe veut y déployer plus tard (sans `0000`).
 
 ## Fonction `consume_recipe(p_recipe_id uuid) → jsonb`
 
 Une seule transaction : verrouille la recette (`FOR UPDATE`, pas de double consommation), verrouille les lots dans un ordre stable (pas d'interblocage), vérifie unité et quantité, décrémente ou supprime les lots, journalise avec `reason = consume`, passe la recette à `consumed`. Erreurs `PT404` / `PT409` / `PT422` → statuts HTTP correspondants via PostgREST.
 
-## Tests réalisés sur PostgreSQL 16 (auth Supabase simulée)
+## Tests réalisés sur PostgreSQL 16 (`tests/integration/` + scénarios SQL)
 
 - Isolation entre deux utilisateurs (lecture, modification, consommation, liaison d'ingrédients).
 - Insertion au nom d'un autre utilisateur refusée ; quantité négative refusée ; écriture directe dans le journal refusée.
 - Consommation partielle, consommation exacte (lot supprimé), stock insuffisant (rollback complet), unité incompatible, double consommation.
 - Rôle `anon` sans aucun accès ; suppression d'un compte en cascade sans erreur.
+- Le rôle de l'API, même avec ses identifiants, ne peut lire aucune table de l'application directement.
+- Rotation des sessions, détection de réutilisation d'un jeton, déconnexion.

@@ -2,22 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 from uuid import UUID
 
-import httpx
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from postgrest import SyncPostgrestClient
-from postgrest.constants import DEFAULT_POSTGREST_CLIENT_HEADERS
 
 from app.config import Settings, get_settings
+from app.db import Database
 from app.errors import AppError
-from app.repositories.inventory import InventoryRepository, PostgrestInventoryRepository
-from app.repositories.profile import PostgrestProfileRepository, ProfileRepository
-from app.repositories.stock import PostgrestStockRepository, StockRepository
-from app.services.supabase_auth import SupabaseAuthClient
+from app.repositories.inventory import InventoryRepository, PgInventoryRepository
+from app.repositories.profile import PgProfileRepository, ProfileRepository
+from app.repositories.stock import PgStockRepository, StockRepository
+from app.services.auth import AuthService
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -26,55 +23,42 @@ _bearer = HTTPBearer(auto_error=False)
 class CurrentUser:
     id: UUID
     email: str | None
-    access_token: str
 
 
-def get_http_client(request: Request) -> httpx.Client:
-    return request.app.state.http
+def get_database(request: Request) -> Database:
+    return request.app.state.db
 
 
-def get_auth_client(
+def get_auth_service(
+    db: Database = Depends(get_database),
     settings: Settings = Depends(get_settings),
-    http: httpx.Client = Depends(get_http_client),
-) -> SupabaseAuthClient:
-    return SupabaseAuthClient(settings, http)
+) -> AuthService:
+    return AuthService(db, settings)
 
 
 def get_current_user(
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    auth: SupabaseAuthClient = Depends(get_auth_client),
+    auth: AuthService = Depends(get_auth_service),
 ) -> CurrentUser:
     if creds is None or not creds.credentials:
         raise AppError(401, "unauthenticated", "En-tête Authorization: Bearer <jeton> requis")
-    user = auth.get_user(creds.credentials)
-    return CurrentUser(id=user.id, email=user.email, access_token=creds.credentials)
+    user = auth.verify_access_token(creds.credentials)
+    return CurrentUser(id=user.id, email=user.email)
 
 
-def get_db(
-    user: CurrentUser = Depends(get_current_user),
-    settings: Settings = Depends(get_settings),
-    http: httpx.Client = Depends(get_http_client),
-) -> Iterator[SyncPostgrestClient]:
-    """Client PostgREST qui agit AVEC le jeton de l'utilisateur => RLS appliquée."""
-    client = SyncPostgrestClient(
-        f"{settings.supabase_base}/rest/v1",
-        headers={
-            **DEFAULT_POSTGREST_CLIENT_HEADERS,
-            "apikey": settings.supabase_anon_key,
-            "Authorization": f"Bearer {user.access_token}",
-        },
-        http_client=http,
-    )
-    yield client
+def get_inventory_repo(
+    user: CurrentUser = Depends(get_current_user), db: Database = Depends(get_database)
+) -> InventoryRepository:
+    return PgInventoryRepository(db, user.id)
 
 
-def get_inventory_repo(db: SyncPostgrestClient = Depends(get_db)) -> InventoryRepository:
-    return PostgrestInventoryRepository(db)
+def get_profile_repo(
+    user: CurrentUser = Depends(get_current_user), db: Database = Depends(get_database)
+) -> ProfileRepository:
+    return PgProfileRepository(db, user.id)
 
 
-def get_profile_repo(db: SyncPostgrestClient = Depends(get_db)) -> ProfileRepository:
-    return PostgrestProfileRepository(db)
-
-
-def get_stock_repo(db: SyncPostgrestClient = Depends(get_db)) -> StockRepository:
-    return PostgrestStockRepository(db)
+def get_stock_repo(
+    user: CurrentUser = Depends(get_current_user), db: Database = Depends(get_database)
+) -> StockRepository:
+    return PgStockRepository(db, user.id)

@@ -1,6 +1,7 @@
-"""Fixtures : l'API tourne sans réseau, avec des dépôts en mémoire.
+"""Fixtures : l'API tourne sans base de données, avec des dépôts en mémoire.
 
-Ces faux dépôts servent aussi aux autres membres pour développer sans Supabase.
+Ces faux dépôts servent aussi aux autres membres pour développer sans PostgreSQL.
+Les tests contre une vraie base sont dans tests/integration/.
 """
 
 from __future__ import annotations
@@ -10,8 +11,8 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-os.environ.setdefault("SUPABASE_URL", "https://test-project.supabase.co")
-os.environ.setdefault("SUPABASE_ANON_KEY", "test-anon-key-0123456789")
+os.environ.setdefault("DATABASE_URL", "postgresql://unused@localhost/unused")
+os.environ.setdefault("JWT_SECRET", "unit-test-secret-not-for-production-0123456789")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,6 +23,15 @@ from app.main import create_app
 USER_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
 
 
+class NoDatabase:
+    """Remplace la base dans les tests unitaires : toute utilisation est une erreur."""
+
+    def as_user(self, *_):
+        raise AssertionError("les tests unitaires ne doivent pas toucher la base")
+
+    as_api = as_user
+
+
 class FakeInventoryRepository:
     def __init__(self) -> None:
         self.rows: dict[str, dict[str, Any]] = {}
@@ -29,10 +39,10 @@ class FakeInventoryRepository:
     def list(self, *, expiring_before: date | None = None, category: str | None = None) -> list[dict]:
         rows = list(self.rows.values())
         if expiring_before is not None:
-            rows = [r for r in rows if r["expiry_date"] and date.fromisoformat(r["expiry_date"]) <= expiring_before]
+            rows = [r for r in rows if r["expiry_date"] and r["expiry_date"] <= expiring_before]
         if category:
             rows = [r for r in rows if r["category"] == category]
-        return sorted(rows, key=lambda r: (r["expiry_date"] is None, r["expiry_date"] or ""))
+        return sorted(rows, key=lambda r: (r["expiry_date"] is None, r["expiry_date"] or date.min))
 
     def get(self, item_id: uuid.UUID) -> dict | None:
         return self.rows.get(str(item_id))
@@ -105,8 +115,8 @@ def stock_repo() -> FakeStockRepository:
 
 @pytest.fixture
 def client(inventory_repo, profile_repo, stock_repo):
-    app = create_app()
-    app.dependency_overrides[get_current_user] = lambda: CurrentUser(USER_ID, "test@x.dev", "jwt")
+    app = create_app(database=NoDatabase())
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(USER_ID, "test@x.dev")
     app.dependency_overrides[get_inventory_repo] = lambda: inventory_repo
     app.dependency_overrides[get_profile_repo] = lambda: profile_repo
     app.dependency_overrides[get_stock_repo] = lambda: stock_repo
@@ -117,5 +127,5 @@ def client(inventory_repo, profile_repo, stock_repo):
 @pytest.fixture
 def anon_client():
     """Client SANS surcharge d'authentification."""
-    with TestClient(create_app(), raise_server_exceptions=False) as c:
+    with TestClient(create_app(database=NoDatabase()), raise_server_exceptions=False) as c:
         yield c

@@ -9,7 +9,7 @@
 |---|---|
 | Préfixe | `/api/v1` |
 | Format | JSON, UTF-8. Noms de champs en `snake_case` |
-| Authentification | En-tête `Authorization: Bearer <access_token>` sur toutes les routes sauf `/auth/signup`, `/auth/login`, `/auth/refresh`, `/health` |
+| Authentification | En-tête `Authorization: Bearer <access_token>` sur toutes les routes sauf `/auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/health` |
 | Identifiants | UUID (chaînes) |
 | Dates | `YYYY-MM-DD` ; horodatages ISO 8601 avec fuseau |
 | Quantités | Nombres JSON (ex. `1500.0`), arrondis au centième |
@@ -25,25 +25,28 @@
 
 | HTTP | `code` | Quand |
 |---|---|---|
-| 401 | `unauthenticated`, `invalid_credentials`, `invalid_refresh_token` | Jeton absent, invalide ou expiré ; mauvais identifiants |
+| 401 | `unauthenticated`, `token_expired`, `invalid_credentials`, `invalid_refresh_token` | Jeton absent ou invalide ; jeton d'accès expiré (→ `/auth/refresh`) ; mauvais identifiants |
 | 403 | `forbidden` | Accès refusé par la RLS |
 | 404 | `not_found` | Ressource absente (ou appartenant à un autre utilisateur) |
-| 409 | `conflict` | Stock insuffisant, recette déjà consommée |
+| 409 | `conflict`, `email_taken` | Stock insuffisant, recette déjà consommée ; courriel déjà inscrit |
 | 422 | `validation_error`, `unprocessable`, `constraint_violation` | Corps invalide, unité incompatible |
 | 429 | `rate_limited` | Trop de tentatives de connexion |
-| 502 / 503 | `database_error`, `upstream_unavailable` | Problème côté Supabase |
+| 500 / 503 | `database_error`, `database_unavailable` | Erreur interne ; base PostgreSQL arrêtée |
 
-**Règle pour le frontend :** afficher `error.message` à l'utilisateur ; utiliser `error.code` pour la logique (ex. 401 → tenter `/auth/refresh`, puis renvoyer à la connexion).
+**Règle pour le frontend :** afficher `error.message` à l'utilisateur ; utiliser `error.code` pour la logique (ex. `token_expired` → appeler `/auth/refresh`, puis renvoyer à la connexion si ça échoue).
 
 ---
 
 ## 1. Authentification — membre 2
 
+Comptes gérés par le backend (pas de service externe, pas de confirmation par courriel).
+
 | Méthode | Endpoint | Corps | Réponse |
 |---|---|---|---|
-| POST | `/auth/signup` | `{email, password (≥ 8), display_name?}` | 201 `SignUpResponse` |
-| POST | `/auth/login` | `{email, password}` | 200 `AuthSession` |
-| POST | `/auth/refresh` | `{refresh_token}` | 200 `AuthSession` |
+| POST | `/auth/signup` | `{email, password (8 à 128), display_name?}` | 201 `SignUpResponse` (connecté directement) ; 409 si le courriel existe |
+| POST | `/auth/login` | `{email, password}` | 200 `AuthSession` ; 401 sinon |
+| POST | `/auth/refresh` | `{refresh_token}` | 200 nouvelle `AuthSession` |
+| POST | `/auth/logout` | `{refresh_token}` | 204 |
 | GET | `/auth/me` | — | 200 `{id, email}` |
 
 ```json
@@ -51,11 +54,15 @@
 { "access_token": "eyJ...", "refresh_token": "abc", "expires_in": 3600, "token_type": "bearer",
   "user": { "id": "uuid", "email": "a@exemple.com" } }
 
-// SignUpResponse : session = null si la confirmation par courriel est activée dans Supabase
-{ "user": { "id": "uuid", "email": "a@exemple.com" }, "session": { ... } , "email_confirmation_required": false }
+// SignUpResponse
+{ "user": { "id": "uuid", "email": "a@exemple.com" }, "session": { ...AuthSession }, "email_confirmation_required": false }
 ```
 
-Le frontend conserve `access_token` et `refresh_token` en session (ex. `st.session_state` avec Streamlit) et ne parle jamais directement à Supabase.
+- `access_token` : valide 60 minutes, à envoyer dans `Authorization: Bearer ...`.
+- `refresh_token` : **à usage unique**. Chaque appel à `/auth/refresh` renvoie un nouveau
+  `refresh_token` qui remplace l'ancien. Réutiliser un ancien jeton déconnecte toutes les sessions.
+- Le frontend conserve les deux jetons côté serveur (ex. `st.session_state` avec Streamlit).
+- Compte de démo local : `demo@fridgewise.dev` / `demo1234`.
 
 ## 2. Profil et préférences — membre 2 (lu par le membre 4)
 
@@ -166,7 +173,6 @@ La table `shopping_list_items` existe déjà (`name`, `quantity`, `unit`, `recip
 ## Questions à trancher au jour 1
 
 1. Frontend Python : quel framework exactement (Streamlit, NiceGUI, Reflex) ? Impact : stockage des jetons côté serveur.
-2. Confirmation par courriel à l'inscription : activée ou désactivée pendant le développement ?
-3. Catégories : texte libre ou liste fermée (meilleur pour les filtres et le LLM) ?
-4. `confidence` de l'extraction : accepté par `/inventory/batch` ou retiré par le frontend ?
-5. Seuil « bientôt périmé » : 3 jours par défaut, ça convient ?
+2. Catégories : texte libre ou liste fermée (meilleur pour les filtres et le LLM) ?
+3. `confidence` de l'extraction : accepté par `/inventory/batch` ou retiré par le frontend ?
+4. Seuil « bientôt périmé » : 3 jours par défaut, ça convient ?

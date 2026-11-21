@@ -39,4 +39,4 @@ class ProfileUpdate(BaseModel):
         return self
 
     def changes(self) -> dict[str, Any]:
-        return self.model_dump(mode="json", exclude_unset=True)
+        return self.model_dump(exclude_unset=True)
