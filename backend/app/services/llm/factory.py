@@ -15,9 +15,10 @@ from app.services.llm.settings import LLMSettings, get_llm_settings
 
 def make_llm_client(settings: LLMSettings) -> LLMClient:
     if settings.llm_provider == "fake":
-        # Le « responder » de développement (recette fabriquée à partir du stock)
-        # est branché à l'étape des prompts ; d'ici là : 502 explicite.
-        return FakeLLMClient()
+        # Recette fabriquée à partir du bloc <donnees> (aucun appel réseau)
+        from app.services.generation.dev_responder import dev_responder
+
+        return FakeLLMClient(responder=dev_responder)
     if settings.llm_provider == "real":
         return RealLLMClient()
     raise ValueError(f"LLM_PROVIDER inconnu : {settings.llm_provider}")  # impossible : validé par LLMSettings
