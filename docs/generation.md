@@ -81,13 +81,29 @@ Une préférence hors de cette liste (ex. « halal », « keto ») n'est contrô
 (`unsupported_preferences()`). Les exclusions ont les mêmes limites (pas de synonymes) : le prompt
 insiste donc sur les synonymes et dérivés.
 
+## Liste d'épicerie
+
+Le module **n'écrit rien** dans la liste et ne recalcule pas les manquants : il réutilise
+`shopping_needs` (`app/services/shopping.py`, membre 2).
+
+- Recette enregistrée (`/generate`, `/target` complet) : la réponse contient l'`id` de la recette ;
+  l'ajout réel se fait par **`POST /shopping-list/from-recipe/{recipe_id}`** (membre 2), qui
+  recalcule avec le stock actuel, une seule fois par recette.
+- `/target` sans recette enregistrable (un obligatoire manque) : `shopping_needs` est appelée
+  directement sur les ingrédients validés (lots liés avec leur stock, manquants à `null`) pour
+  afficher « il vous manque… ». Rien n'est ajouté : sans recette enregistrée, `from-recipe` n'est
+  pas possible ; l'utilisateur peut ajouter les articles un par un (`POST /shopping-list`).
+- La liste renvoyée est celle de `shopping_needs`, telle quelle (`name`, `quantity`, `unit`, doublons
+  fusionnés). Le statut (`manquant_obligatoire` / `manquant_facultatif`) et le `substitut` restent
+  dans le classement des ingrédients de la réponse.
+
 ## À faire côté backend (membre 2)
 
 Le membre 4 ne modifie aucun fichier existant. Pour intégrer le module :
 
 - [ ] Ajouter `LLM_PROVIDER=fake` dans `backend/.env.example` (avec le commentaire de la section ci-dessus).
 - [ ] Mentionner `LLM_PROVIDER` et le format de sortie de ce module dans `docs/api-contracts.md`
-      (section 6 : remplacer la proposition `/recipes/generate` par un lien vers ce document).
+      (section 7 : remplacer la proposition `/recipes/generate` par un lien vers ce document).
 - [ ] Ajouter `httpx2` dans `backend/requirements-dev.txt` : avec une installation neuve
       (Starlette ≥ 1.10), `fastapi.testclient` refuse de s'importer sans lui, et **aucun** test
       ne démarre (`ImportError while loading conftest`).
@@ -114,8 +130,14 @@ Remarques issues de la relecture de la PR #3 (`feature/recipes`) :
       ni `justification`, ni le type de repas : seulement dans `llm_payload`, que l'API ne renvoie
       pas. À exposer si le frontend doit les afficher.
 - [ ] Pas de test unitaire des routes `/recipes` : `tests/conftest.py` ne remplace pas `get_recipe_repo`.
-- [ ] `docs/api-contracts.md` : section 6, `/shopping-list` est maintenant au membre 2 ; le code
-      `invalid_recipe` manque dans le tableau des erreurs de la section 0.
+- [ ] `docs/api-contracts.md` : le code `invalid_recipe` manque dans le tableau des erreurs de la
+      section 0 (ainsi que `already_added` et `duplicate`, ajoutés avec la liste d'épicerie).
+
+Remarque issue de la PR #4 (liste d'épicerie) :
+
+- [ ] `from-recipe` ajoute **tous** les ingrédients sans lot, y compris les `manquant_facultatif`
+      (le statut n'est que dans `llm_payload`). À décider : les ajouter quand même, ou les ignorer
+      (ce qui demande de conserver le statut, voir la remarque sur `RecipeCreate`).
 
 *(Liste complétée au fil des étapes : inclusion du routeur dans `main.py`, déclencheur de
-`/suggestion` selon l'heure, endpoints `/shopping-list`.)*
+`/suggestion` selon l'heure.)*
