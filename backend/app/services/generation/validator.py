@@ -52,6 +52,23 @@ class StockLot:
     name: str
     quantity: Decimal
     unit: Unit
+    # Informations pour le prompt (pas pour les règles) : champs calculés de GET /inventory
+    category: str | None = None
+    days_until_expiry: int | None = None
+    expiry_status: str | None = None  # expired / expiring_soon / ok / unknown
+
+    @classmethod
+    def from_row(cls, row: Mapping[str, Any]) -> StockLot:
+        category = row.get("category")
+        return cls(
+            id=UUID(str(row["id"])),
+            name=str(row["name"]),
+            quantity=Decimal(str(row["quantity"])),
+            unit=Unit(str(row["unit"])),
+            category=str(category) if category is not None else None,
+            days_until_expiry=row.get("days_until_expiry"),
+            expiry_status=row.get("expiry_status"),
+        )
 
 
 @dataclass(frozen=True)
@@ -66,6 +83,7 @@ class GenerationContext:
     household_size: int = 1
     meal_type: MealType | None = None
     mode: Mode = "generate"
+    dish: str | None = None  # plat demandé en mode ciblé (texte de l'utilisateur : donnée, pas instruction)
 
     @classmethod
     def build(
@@ -76,11 +94,14 @@ class GenerationContext:
         mode: Mode,
         meal_type: MealType | None = None,
         available_minutes: int | None = None,
+        dish: str | None = None,
     ) -> GenerationContext:
-        """`inventory` = lignes de GET /inventory ; `profile` = ligne de GET /profile."""
+        """`inventory` = éléments de GET /inventory (InventoryItem, avec days_until_expiry et
+        expiry_status), déjà triés par péremption : l'ordre est conservé jusqu'au prompt.
+        `profile` = ligne de GET /profile."""
         stock = {}
         for row in inventory:
-            lot = StockLot(UUID(str(row["id"])), str(row["name"]), Decimal(str(row["quantity"])), Unit(str(row["unit"])))
+            lot = StockLot.from_row(row)
             stock[lot.id] = lot
         profile = profile or {}
         return cls(
@@ -92,6 +113,7 @@ class GenerationContext:
             household_size=profile.get("household_size") or 1,
             meal_type=meal_type,
             mode=mode,
+            dish=dish,
         )
 
     @property
