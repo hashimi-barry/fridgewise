@@ -63,6 +63,7 @@ avec `field` exprimé dans le JSON du LLM (ex. `ingredients.2.quantite`) pour qu
 | `dietary_conflict` | (e) préférence alimentaire non respectée | `dietary.py` |
 | `too_long` | (e) `temps_min` > min(temps max du profil, temps disponible) | membre 4 |
 | `wrong_meal_type` | `type_repas` ≠ type demandé | membre 4 |
+| `available_in_stock` | ingrédient déclaré manquant alors qu'il est en stock (lot de même nom, même unité, non périmé, quantité suffisante, plusieurs lots additionnés) ; le message donne l'`item_id` | membre 4 (comparaison des noms : `find_excluded_ingredients`) |
 | `invalid_recipe_format` | refusé par `RecipeCreate` (ex. `llm_payload` > 64 Ko) | membre 2 |
 
 Recette valide → **corps exact de `POST /recipes`** (`RecipeCreate`) : `servings` = taille du foyer,
@@ -113,6 +114,25 @@ LLM sans réponse → `GenerationUnavailableError` (502), qui porte aussi les te
 **LLM de développement** (`dev_responder.py`, `LLM_PROVIDER=fake`) : sans réseau, prend jusqu'à 3
 aliments non périmés dans l'ordre de péremption. Il ignore volontairement exclusions et préférences ;
 à la régénération, il retire les ingrédients cités dans les erreurs — la boucle est visible en démo.
+
+## Mode plat ciblé (`target.py`)
+
+`target_outcome(validation, ctx)` sur la validation acceptée d'une génération `mode="target"` :
+
+```json
+{ "complete": false, "recipe_create": null,
+  "classification": {
+    "available":        [{"name": "Pâtes penne", "quantity": 200.0, "unit": "g", "inventory_item_id": "uuid", "substitute": null}],
+    "missing_required": [{"name": "Crème 35 %", "quantity": 200.0, "unit": "ml", "inventory_item_id": null, "substitute": null}],
+    "missing_optional": [{"name": "Basilic", "quantity": 5.0, "unit": "g", "inventory_item_id": null, "substitute": "Persil séché"}] },
+  "shopping_list": [{"name": "Crème 35 %", "quantity": 200.0, "unit": "ml"}, {"name": "Basilic", "quantity": 5.0, "unit": "g"}] }
+```
+
+- Le classement est celui du LLM **vérifié** : lots existants et suffisants (`check_stock`), et aucun
+  « manquant » qui serait en stock (`available_in_stock`, sinon régénération).
+- `complete` = aucun `missing_required` → `recipe_create` est le corps de `POST /recipes` à enregistrer.
+- `shopping_list` = `shopping_needs` (membre 2) sur les ingrédients validés : manquants entiers, plus
+  le manque éventuel des lots liés. Affichage seulement.
 
 ## Liste d'épicerie
 
