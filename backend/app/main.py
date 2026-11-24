@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from app.config import get_settings
 from app.db import Database, create_pool
 from app.errors import register_error_handlers
-from app.routers import auth, inventory, profile, stock
+from app.routers import auth, inventory, profile, recipes, stock
 
 logging.basicConfig(level=logging.INFO)
 
@@ -38,11 +38,12 @@ def create_app(database: Database | None = None) -> FastAPI:
         finally:
             pool.close()
 
-    app = FastAPI(title="FridgeWise API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="FridgeWise API", version="0.3.0", lifespan=lifespan)
     register_error_handlers(app)
     app.include_router(auth.router)
     app.include_router(profile.router)
     app.include_router(inventory.router)
+    app.include_router(recipes.router)
     app.include_router(stock.router)
 
     @app.get("/health", tags=["meta"])
