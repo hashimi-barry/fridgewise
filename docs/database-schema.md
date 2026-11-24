@@ -7,6 +7,8 @@ Source de vérité : `database/migrations/` (PostgreSQL 16 dans Docker, voir `do
 | `0000_local_auth.sql` | rôles `anon`, `authenticated`, `fridgewise_api` ; schéma `auth` (comptes, sessions, `auth.uid()`) |
 | `0001_init.sql` | tables de l'application, triggers, RLS, `consume_recipe()` |
 | `0002_recipe_details.sql` | ordre des ingrédients (`position`), index sur `inventory_item_id`, `instructions` obligatoirement une liste JSON |
+| `0003_shopping_list.sql` | fusion des doublons de la liste d'épicerie (`name_key` + 2 index uniques partiels), `recipes.shopping_list_added_at` |
+| `0004_food_categories.sql` | type `food_category` (liste fermée), conversion des catégories texte existantes (inconnues → `autre`) |
 
 ## Vue d'ensemble
 
@@ -37,7 +39,7 @@ auth.users (0000)
 | id | uuid PK | |
 | user_id | uuid → auth.users | défaut `auth.uid()` |
 | name | text 1–120 | |
-| category | text ≤ 60, null | |
+| category | `food_category`, défaut `autre` | liste fermée de 14 valeurs (0004) |
 | quantity | numeric(12,2) **> 0** | lot vide = ligne supprimée |
 | unit | `measure_unit` | `g`, `ml`, `unit` |
 | expiry_date | date, null | |
@@ -70,7 +72,11 @@ Index : `(user_id, expiry_date asc nulls last)` pour le tri par péremption.
 RLS : impossible de lier un ingrédient à un lot ou à une recette d'un autre utilisateur.
 
 ### `shopping_list_items`
-`name`, `quantity` + `unit` (les deux ou aucun), `recipe_id` (null si ajout manuel), `is_checked`.
+`name`, `quantity` + `unit` (les deux ou aucun), `recipe_id` (null si ajout manuel), `is_checked`, `name_key` (colonne générée : `lower(btrim(name))`, 0003).
+
+Au plus un article non coché par (utilisateur, `name_key`, `unit`) : deux index uniques partiels, l'un pour `unit is not null`, l'autre pour `unit is null`. Un seul index sur `coalesce(unit::text, '')` serait refusé par PostgreSQL, car le cast d'un enum vers `text` n'est pas `IMMUTABLE`. Les ajouts utilisent `INSERT … ON CONFLICT` pour additionner les quantités.
+
+`recipes.shopping_list_added_at` (0003) : date de l'ajout des ingrédients manquants à la liste ; null = pas encore ajoutés.
 
 ### `stock_movements` (lecture seule pour l'utilisateur)
 `item_id` (sans clé étrangère : le lot peut être supprimé), `item_name`, `delta` (+/−), `unit`, `reason` (`add`, `adjust`, `consume`, `discard`), `recipe_id`.

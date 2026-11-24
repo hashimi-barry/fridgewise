@@ -16,6 +16,7 @@ from app.schemas.inventory import (
     InventoryItemCreate,
     InventoryItemUpdate,
 )
+from app.services.categories import normalize_category
 from app.services.dates import today
 
 router = APIRouter(prefix="/api/v1/inventory", tags=["inventory"])
@@ -30,12 +31,17 @@ def list_items(
         default=None, ge=0, le=365,
         description="Ne garder que les aliments qui périment d'ici N jours (périmés inclus)",
     ),
-    category: str | None = Query(default=None, max_length=60),
+    category: str | None = Query(default=None, max_length=60, description="Valeur ou libellé de catégorie"),
     repo: InventoryRepository = Depends(get_inventory_repo),
 ) -> list[dict]:
     """Inventaire de l'utilisateur, trié par date de péremption (sans date en dernier)."""
     before = today() + timedelta(days=expiring_within_days) if expiring_within_days is not None else None
-    return repo.list(expiring_before=before, category=category)
+    try:
+        cat = normalize_category(category).value if category else None
+    except ValueError as exc:
+        raise AppError(422, "validation_error", "Données invalides",
+                       [{"field": "category", "message": str(exc)}]) from None
+    return repo.list(expiring_before=before, category=cat)
 
 
 @router.get("/{item_id}", response_model=InventoryItem)
