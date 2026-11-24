@@ -60,6 +60,8 @@ def map_db_error(exc: psycopg.Error) -> AppError:
 
     if sqlstate == "42501":  # RLS ou privilège insuffisant
         return AppError(403, "forbidden", "Action non autorisée sur cette ressource")
+    if sqlstate == "23505":  # doublon (index unique)
+        return AppError(409, "duplicate", "Cet élément existe déjà", details=message)
     if sqlstate[:2] in {"22", "23"}:  # données invalides, contraintes
         return AppError(422, "constraint_violation", "Données refusées par la base", details=message)
     if isinstance(exc, psycopg.OperationalError) or sqlstate.startswith("08"):

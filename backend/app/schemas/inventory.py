@@ -19,6 +19,7 @@ from pydantic import (
 )
 
 from app.config import get_settings
+from app.services.categories import LABELS, Category, normalize_category
 from app.services.dates import today
 from app.services.units import Unit, normalize_quantity
 
@@ -56,7 +57,10 @@ class InventoryItemCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     name: str = Field(min_length=1, max_length=120, examples=["Lait 2 %"])
-    category: str | None = Field(default=None, max_length=60, examples=["Produits laitiers"])
+    category: Category = Field(
+        default=Category.autre, examples=["produits_laitiers"],
+        description="Valeur de GET /api/v1/categories ; le libellé (« Produits laitiers ») est aussi accepté",
+    )
     quantity: Quantity = Field(gt=0, examples=[1])
     unit: Unit = Field(examples=["l"], description="g, kg, ml, cl, l, unit… converti en g / ml / unit")
     expiry_date: date | None = None
@@ -72,6 +76,11 @@ class InventoryItemCreate(BaseModel):
     @classmethod
     def _expiry(cls, v: date | None) -> date | None:
         return _check_expiry(v)
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def _category(cls, v: Any) -> Any:
+        return normalize_category(v) if v is not None else v
 
     def row(self) -> dict[str, Any]:
         """Ligne à insérer (user_id est rempli par la base via auth.uid())."""
@@ -91,11 +100,16 @@ class InventoryItemUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
-    category: str | None = Field(default=None, max_length=60)
+    category: Category | None = None
     quantity: Quantity | None = Field(default=None, gt=0)
     unit: Unit | None = None
     expiry_date: date | None = None
     expiry_is_estimated: bool | None = None
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def _category(cls, v: Any) -> Any:
+        return normalize_category(v) if v is not None else v
 
     @model_validator(mode="before")
     @classmethod
@@ -108,7 +122,7 @@ class InventoryItemUpdate(BaseModel):
     def _non_nullable(self) -> InventoryItemUpdate:
         if not self.model_fields_set:
             raise ValueError("aucun champ à modifier")
-        for field in ("name", "quantity", "expiry_is_estimated"):
+        for field in ("name", "quantity", "category", "expiry_is_estimated"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"« {field} » ne peut pas être null")
         return self
@@ -128,7 +142,7 @@ class InventoryItem(BaseModel):
 
     id: UUID
     name: str
-    category: str | None
+    category: Category
     quantity: Quantity
     unit: Unit
     expiry_date: date | None
@@ -136,6 +150,11 @@ class InventoryItem(BaseModel):
     source: ItemSource
     created_at: datetime
     updated_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def category_label(self) -> str:
+        return LABELS[self.category]
 
     @computed_field  # type: ignore[prop-decorator]
     @property

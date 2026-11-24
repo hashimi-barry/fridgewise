@@ -107,3 +107,17 @@ def test_database_errors_are_mapped(client, inventory_repo):
     inventory_repo.list = unknown
     resp = client.get("/api/v1/inventory")
     assert resp.status_code == 500 and "secret" not in resp.text
+
+
+def test_categories(client):
+    cats = client.get("/api/v1/categories").json()
+    assert {"value": "produits_laitiers", "label": "Produits laitiers"} in cats and cats[-1]["value"] == "autre"
+    item = _add(client, category="Produits laitiers")
+    assert (item["category"], item["category_label"]) == ("produits_laitiers", "Produits laitiers")
+    assert _add(client)["category"] == "autre"  # par défaut
+    assert client.post("/api/v1/inventory", json={"name": "X", "quantity": 1, "unit": "g",
+                                                  "category": "Bonbons"}).status_code == 422
+    assert client.patch(f"/api/v1/inventory/{item['id']}", json={"category": None}).status_code == 422
+    assert client.patch(f"/api/v1/inventory/{item['id']}", json={"category": "oeufs"}).json()["category"] == "oeufs"
+    assert [i["name"] for i in client.get("/api/v1/inventory", params={"category": "Œufs"}).json()] == ["Lait"]
+    assert client.get("/api/v1/inventory", params={"category": "Bonbons"}).status_code == 422
