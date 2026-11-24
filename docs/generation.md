@@ -81,6 +81,39 @@ Une préférence hors de cette liste (ex. « halal », « keto ») n'est contrô
 (`unsupported_preferences()`). Les exclusions ont les mêmes limites (pas de synonymes) : le prompt
 insiste donc sur les synonymes et dérivés.
 
+## Prompt et boucle de régénération
+
+**Prompt** (`app/services/generation/prompts.py`, version `PROMPT_VERSION = "v1"`) :
+- message système : règles fixes (item_id recopiés, priorité `expiring_soon`, pas d'aliment `expired`,
+  unités `g`/`ml`/`unit`, exclusions **avec synonymes et dérivés**, préférences, temps, type de repas,
+  portions, statuts, `manquant_obligatoire` réservé à `/target`, « oe » au lieu de « œ », format JSON) ;
+- message utilisateur : un seul bloc `<donnees>…</donnees>` en JSON (demande, profil, inventaire trié
+  par péremption avec `jours_avant_peremption` et `statut_peremption`).
+
+**Injection de prompt** : les textes de l'utilisateur (noms, exclusions, préférences, plat) ne vont
+jamais dans le message système ; dans le bloc, `<` et `>` sont encodés (`<`) pour qu'un nom
+d'aliment ne puisse pas fermer le bloc, les caractères de contrôle sont retirés, les longueurs bornées.
+Le système dit d'ignorer toute instruction du bloc. Et surtout, le validateur décide : un nom
+d'aliment qui « ordonne » d'utiliser 99 kg de caviar ne produit qu'une recette rejetée.
+
+**Boucle** (`loop.py`, `generate_recipe(llm, ctx)`) : 1 appel + au plus 2 régénérations. Une sortie
+rejetée est renvoyée au LLM (message `assistant`) suivie de la liste des erreurs (message `user`).
+Résultat `GenerationResult` : `ok`, `recipe_create` (corps de `POST /recipes`), `validation`
+(ingrédients classés), `provider`, `prompt_version` et `attempts` :
+
+```json
+[{ "attempt": 1, "raw_output": "{…}", "accepted": false,
+   "errors": [{"field": "ingredients.0.item_id", "code": "item_not_found", "message": "…"}] },
+ { "attempt": 2, "raw_output": "{…}", "accepted": true, "errors": [] }]
+```
+
+LLM sans réponse → `GenerationUnavailableError` (502), qui porte aussi les tentatives déjà faites
+(la dernière a `raw_output: null` et le code `llm_unavailable`).
+
+**LLM de développement** (`dev_responder.py`, `LLM_PROVIDER=fake`) : sans réseau, prend jusqu'à 3
+aliments non périmés dans l'ordre de péremption. Il ignore volontairement exclusions et préférences ;
+à la régénération, il retire les ingrédients cités dans les erreurs — la boucle est visible en démo.
+
 ## Liste d'épicerie
 
 Le module **n'écrit rien** dans la liste et ne recalcule pas les manquants : il réutilise
