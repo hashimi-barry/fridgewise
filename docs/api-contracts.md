@@ -28,7 +28,7 @@
 | 401 | `unauthenticated`, `token_expired`, `invalid_credentials`, `invalid_refresh_token` | Jeton absent ou invalide ; jeton d'accès expiré (→ `/auth/refresh`) ; mauvais identifiants |
 | 403 | `forbidden` | Accès refusé par la RLS |
 | 404 | `not_found` | Ressource absente (ou appartenant à un autre utilisateur) |
-| 409 | `conflict`, `email_taken` | Stock insuffisant, recette déjà consommée ; courriel déjà inscrit |
+| 409 | `conflict`, `email_taken`, `duplicate`, `already_added` | Stock insuffisant, recette déjà consommée ; courriel déjà inscrit ; doublon dans la liste d'épicerie ; recette déjà ajoutée à la liste |
 | 422 | `validation_error`, `unprocessable`, `constraint_violation` | Corps invalide, unité incompatible |
 | 429 | `rate_limited` | Trop de tentatives de connexion |
 | 500 / 503 | `database_error`, `database_unavailable` | Erreur interne ; base PostgreSQL arrêtée |
@@ -81,7 +81,7 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 
 | Méthode | Endpoint | Description | Succès |
 |---|---|---|---|
-| GET | `/inventory` | Liste triée par péremption (sans date en dernier). Filtres : `?expiring_within_days=3`, `?category=Légumes` | 200 `InventoryItem[]` |
+| GET | `/inventory` | Liste triée par péremption (sans date en dernier). Filtres : `?expiring_within_days=3`, `?category=legumes` | 200 `InventoryItem[]` |
 | GET | `/inventory/{id}` | Un aliment | 200 |
 | POST | `/inventory` | Ajout manuel | 201 `InventoryItem` |
 | POST | `/inventory/batch` | Ajout groupé (1 à 50), tout ou rien — après confirmation de l'extraction photo | 201 `InventoryItem[]` |
@@ -91,12 +91,13 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 ### Entrée — `InventoryItemCreate`
 
 ```json
-{ "name": "Lait 2 %", "category": "Produits laitiers", "quantity": 2, "unit": "l",
+{ "name": "Lait 2 %", "category": "produits_laitiers", "quantity": 2, "unit": "l",
   "expiry_date": "2026-11-28", "expiry_is_estimated": false, "source": "manual" }
 ```
 
 - Obligatoires : `name`, `quantity` (> 0), `unit`.
 - `source` : `manual` (défaut) ou `photo`.
+- `category` : une valeur de la liste fermée (section 3 bis), `autre` par défaut. Le libellé est aussi accepté (« Produits laitiers », « oeuf »…), sans tenir compte des majuscules ni des accents. Une catégorie inconnue → 422.
 - `expiry_is_estimated: true` quand la date vient d'une estimation (LLM / photo) : le frontend doit l'afficher comme **estimation**, pas comme garantie.
 - Champs inconnus refusés (ex. envoyer `user_id` → 422). L'utilisateur est déduit du jeton.
 
@@ -109,7 +110,7 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 ### Sortie — `InventoryItem`
 
 ```json
-{ "id": "uuid", "name": "Lait 2 %", "category": "Produits laitiers",
+{ "id": "uuid", "name": "Lait 2 %", "category": "produits_laitiers", "category_label": "Produits laitiers",
   "quantity": 2000.0, "unit": "ml",
   "expiry_date": "2026-11-23", "expiry_is_estimated": false, "source": "manual",
   "created_at": "2026-11-21T11:00:00Z", "updated_at": "2026-11-21T11:00:00Z",
@@ -119,6 +120,29 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 `expiry_status` : `expired` (< 0 jour), `expiring_soon` (≤ 3 jours, configurable), `ok`, `unknown` (pas de date).
 
 **Lots :** une ligne = un lot. Deux cartons de lait avec des dates différentes = deux lignes. C'est voulu, pour consommer en priorité celui qui périme en premier.
+
+## 3 bis. Catégories d'aliments (liste fermée)
+
+`GET /categories` (sans authentification) → `[{"value": "fruits", "label": "Fruits"}, …]`. Le frontend s'en sert pour les menus déroulants, et le membre 3 pour son prompt d'extraction.
+
+| `value` | `label` |
+|---|---|
+| `fruits` | Fruits |
+| `legumes` | Légumes |
+| `viandes` | Viandes et volailles |
+| `poissons` | Poissons et fruits de mer |
+| `produits_laitiers` | Produits laitiers |
+| `oeufs` | Œufs |
+| `boulangerie` | Boulangerie |
+| `epicerie_seche` | Épicerie sèche |
+| `conserves` | Conserves |
+| `surgeles` | Surgelés |
+| `condiments` | Condiments et sauces |
+| `boissons` | Boissons |
+| `collations` | Collations |
+| `autre` | Autre |
+
+Ajouter ou renommer une catégorie demande deux changements : `app/services/categories.py` et une migration sur le type `food_category`.
 
 ## 4. Recettes — membre 2 (utilisé par le membre 4)
 
@@ -210,13 +234,56 @@ Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`che
 
 Passe la recette à `discarded`. 409 si elle n'est plus `proposed`.
 
-## 5. Santé
+## 5. Liste d'épicerie — membre 2 (avec le membre 4)
+
+| Méthode | Endpoint | Description | Succès |
+|---|---|---|---|
+| GET | `/shopping-list` | Articles à acheter d'abord, puis les cochés. `?include_checked=false` = seulement ce qu'il reste | 200 `ShoppingItem[]` |
+| POST | `/shopping-list` | Ajout manuel, avec fusion des doublons | 201 `ShoppingItem` |
+| POST | `/shopping-list/from-recipe/{recipe_id}` | Ajoute ce qui manque pour une recette `proposed`, **une seule fois** par recette | 201 `{recipe_id, items}` |
+| PATCH | `/shopping-list/{id}` | Cocher (`is_checked`), renommer, changer la quantité | 200 `ShoppingItem` |
+| DELETE | `/shopping-list/{id}` | Retirer un article | 204 |
+| DELETE | `/shopping-list/checked` | Retirer tous les articles cochés | 204 |
+| POST | `/shopping-list/{id}/purchase` | Article acheté → nouvel aliment dans l'inventaire, retiré de la liste | 201 `InventoryItem` |
+
+```json
+// ShoppingItem
+{ "id": "uuid", "name": "Lait 2 %", "quantity": 1500.0, "unit": "ml",
+  "recipe_id": "uuid ou null", "is_checked": false, "created_at": "..." }
+```
+
+**Entrée de `POST /shopping-list`** : `{name, quantity?, unit?}`. `quantity` et `unit` vont ensemble : les deux, ou aucun (« Sel » sans quantité). Les unités sont converties comme pour l'inventaire.
+
+**Fusion des doublons** : un seul article **non coché** par nom et par unité. Les majuscules et les espaces autour du nom sont ignorés, mais pas les accents. Ajouter « lait 500 ml » quand « Lait 1 l » est déjà à acheter donne « Lait 1500 ml ». Le même nom dans une autre unité (« Lait 2 unit ») reste un article séparé. Un article sans quantité n'est pas ajouté deux fois. La règle est garantie par la base elle-même (index uniques, migration 0003). Un `PATCH` qui créerait un doublon (renommer, ou décocher alors que le même article est déjà à acheter) répond **409 `duplicate`**.
+
+**Depuis une recette** : le calcul utilise le stock **actuel**, pas celui du moment où la recette a été enregistrée.
+- Ingrédient sans lot (`inventory_item_id: null`) : toute la quantité.
+- Ingrédient lié à un lot : seulement le manque (demandé − en stock), les quantités étant additionnées si le lot sert deux fois.
+- Lot disparu ou dans une autre unité : toute la quantité.
+
+Les articles créés portent `recipe_id`. Un article déjà à acheter garde son `recipe_id` d'origine et voit seulement sa quantité augmenter. La réponse liste les articles créés ou augmentés (`items` vide si rien ne manquait).
+
+| Erreur | Cas |
+|---|---|
+| 404 | Recette inexistante ou d'un autre utilisateur |
+| 409 `already_added` | Les ingrédients de cette recette ont déjà été ajoutés (évite les quantités doublées après deux clics) |
+| 409 `conflict` | Recette consommée ou rejetée |
+
+La fonction de calcul (`shopping_needs` dans `app/services/shopping.py`) est pure. Le membre 4 peut l'utiliser pour afficher « il vous manque… » avant l'ajout.
+
+**Achat** — corps optionnel `{quantity?, unit?, expiry_date?, category?, expiry_is_estimated?}` :
+- Sans corps : l'aliment entre dans l'inventaire avec la quantité et l'unité de la liste.
+- Avec `quantity` + `unit` : la quantité réellement achetée (ex. 2 l sur la liste, 1,89 l acheté).
+- Article sans quantité dans la liste : `quantity` + `unit` obligatoires, sinon **422 `quantity_required`**.
+- Tout se fait dans une transaction : l'aliment est créé **et** l'article est retiré, ou rien.
+
+## 6. Santé
 
 `GET /health` → `{"status": "ok"}` (sans authentification).
 
 ---
 
-## 6. Propositions pour les autres modules (à confirmer avec les membres 3 et 4)
+## 7. Propositions pour les autres modules (à confirmer avec les membres 3 et 4)
 
 ### `POST /ai/extract` — membre 3
 
@@ -224,7 +291,7 @@ Passe la recette à `discarded`. 409 si elle n'est plus `proposed`.
 
 ```json
 { "items": [
-  { "name": "Yogourt grec", "quantity": 750, "unit": "g", "category": "Produits laitiers",
+  { "name": "Yogourt grec", "quantity": 750, "unit": "g", "category": "produits_laitiers",
     "expiry_date": "2026-12-02", "expiry_is_estimated": true, "source": "photo",
     "confidence": 0.82 } ],
   "warnings": ["Quantité illisible pour « pain »"] }
@@ -236,13 +303,11 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 
 Entrées : l'inventaire trié par péremption (`GET /inventory`) et le profil (`GET /profile`). Sortie proposée : directement le corps de `POST /recipes` (section 4). L'enregistrement renvoie l'`id` nécessaire pour `/consume`.
 
-### `GET /shopping-list` — membre 4 + backend
+## Décisions d'équipe (24 novembre)
 
-La table `shopping_list_items` existe déjà (`name`, `quantity`, `unit`, `recipe_id`, `is_checked`). Endpoints CRUD à définir.
-
-## Questions à trancher au jour 1
-
-1. Frontend Python : quel framework exactement (Streamlit, NiceGUI, Reflex) ? Impact : stockage des jetons côté serveur.
-2. Catégories : texte libre ou liste fermée (meilleur pour les filtres et le LLM) ?
-3. `confidence` de l'extraction : accepté par `/inventory/batch` ou retiré par le frontend ?
-4. Seuil « bientôt périmé » : 3 jours par défaut, ça convient ?
+| Question | Décision | Conséquence |
+|---|---|---|
+| Framework du frontend Python | **Streamlit** | Les jetons sont gardés dans `st.session_state`, côté serveur |
+| Catégories : texte libre ou liste fermée | **Liste fermée** | Section 3 bis, migration 0004 |
+| Seuil « bientôt périmé » | **3 jours** | Déjà la valeur par défaut (`EXPIRING_SOON_DAYS=3`) |
+| `confidence` de l'extraction : accepté par `/inventory/batch` ou retiré par le frontend | **À décider** | Aujourd'hui, `/inventory/batch` refuse les champs inconnus (422) |

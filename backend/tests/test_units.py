@@ -28,3 +28,34 @@ def test_normalize(qty, unit, expected):
 def test_normalize_rejects(qty, unit):
     with pytest.raises(ValueError):
         normalize_quantity(qty, unit)
+
+
+# --- Catégories ------------------------------------------------------------------
+
+from app.services.categories import LABELS, Category, normalize_category  # noqa: E402
+
+
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("produits_laitiers", Category.produits_laitiers),
+    ("Produits laitiers", Category.produits_laitiers),
+    ("  PRODUIT LAITIER ", Category.produits_laitiers),
+    ("Œufs", Category.oeufs),
+    ("oeuf", Category.oeufs),
+    ("Épicerie sèche", Category.epicerie_seche),
+    ("Poissons et fruits de mer", Category.poissons),
+    ("snacks", Category.collations),
+])
+def test_normalize_category(raw, expected):
+    assert normalize_category(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["", "  ", "Bonbons magiques", 3])
+def test_normalize_category_rejects(raw):
+    with pytest.raises(ValueError):
+        normalize_category(raw)
+
+
+def test_every_category_has_a_label():
+    assert set(LABELS) == set(Category)
+    for c in Category:
+        assert normalize_category(LABELS[c]) == c
