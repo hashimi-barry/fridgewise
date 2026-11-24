@@ -120,11 +120,77 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 
 **Lots :** une ligne = un lot. Deux cartons de lait avec des dates différentes = deux lignes. C'est voulu, pour consommer en priorité celui qui périme en premier.
 
-## 4. Consommation d'une recette — membres 2 et 4
+## 4. Recettes — membre 2 (utilisé par le membre 4)
 
-`POST /recipes/{recipe_id}/consume` (sans corps)
+Cycle de vie : `proposed` → `consumed` (via `/consume`) ou `discarded` (via `/discard`).
 
-Prérequis (membre 4) : la recette est enregistrée dans `recipes` avec ses lignes `recipe_ingredients`. Chaque ingrédient pris dans le stock porte `inventory_item_id` ; les ingrédients manquants ont `inventory_item_id = null` et sont ignorés par la consommation.
+| Méthode | Endpoint | Description | Succès |
+|---|---|---|---|
+| POST | `/recipes` | Enregistre une recette produite par le service de génération, après validation | 201 `Recipe` |
+| GET | `/recipes` | Liste, plus récentes d'abord. `?status=proposed\|consumed\|discarded`, `?limit=20` (max. 100) | 200 `RecipeSummary[]` |
+| GET | `/recipes/{id}` | Détail, avec le stock actuel de chaque ingrédient | 200 `Recipe` |
+| POST | `/recipes/{id}/consume` | L'utilisateur a préparé la recette : décrément du stock, tout ou rien | 200 |
+| POST | `/recipes/{id}/discard` | L'utilisateur refuse la proposition ; le stock n'est pas touché | 200 `Recipe` |
+
+### Entrée — `RecipeCreate`
+
+```json
+{ "title": "Omelette aux épinards", "servings": 2, "prep_minutes": 15,
+  "instructions": ["Battre les oeufs", "Faire revenir les épinards", "Cuire 5 min"],
+  "ingredients": [
+    { "name": "Oeufs",     "quantity": 4,   "unit": "unit", "inventory_item_id": "uuid-du-lot" },
+    { "name": "Épinards",  "quantity": 0.1, "unit": "kg",   "inventory_item_id": "uuid-du-lot" },
+    { "name": "Ciboulette","quantity": 10,  "unit": "g",    "inventory_item_id": null } ],
+  "llm_payload": { "model": "...", "raw": "..." } }
+```
+
+- `instructions` : 1 à 50 étapes ; `ingredients` : 1 à 50, **l'ordre est conservé**.
+- `inventory_item_id` : le lot du stock utilisé (son `id` dans `GET /inventory`). `null` = ingrédient manquant, à acheter.
+- Unités converties comme pour l'inventaire (0,1 kg → 100 g). Pour un ingrédient lié, l'unité **après conversion** doit être celle du lot.
+- `llm_payload` (optionnel, max. 64 Ko) : la sortie brute du LLM, gardée pour le débogage et la présentation. Elle n'est pas renvoyée par l'API.
+
+### Règles vérifiées par le backend avant l'enregistrement
+
+Tout est vérifié dans une seule transaction. Au moindre problème, **rien n'est enregistré** et l'API répond 422 `invalid_recipe`, avec un élément par problème dans `details` :
+
+```json
+{ "error": { "code": "invalid_recipe", "message": "Recette refusée par les règles de validation", "details": [
+  { "field": "ingredients.1.quantity", "code": "insufficient_stock", "message": "« Oeufs » : 8.00 unit demandés, 6.00 disponibles" },
+  { "field": "ingredients.3.name", "code": "excluded_ingredient", "message": "« Huile d'arachide » contient un ingrédient exclu par l'utilisateur (« arachides »)" } ] } }
+```
+
+| `code` | Règle |
+|---|---|
+| `item_not_found` | Le lot n'existe pas ou appartient à un autre utilisateur |
+| `unit_mismatch` | Unité de l'ingrédient ≠ unité du lot |
+| `insufficient_stock` | Quantité demandée > stock. Si un lot sert à deux ingrédients, les quantités sont additionnées |
+| `excluded_ingredient` | Le nom contient un terme de `excluded_ingredients` du profil. Majuscules, accents et pluriel simple ignorés |
+
+Le contrôle des ingrédients exclus est un **filet de sécurité**, pas une garantie. Il ne connaît pas les synonymes (« cacahuète » ne correspond pas à « arachide »). Il peut aussi être trop strict : « lait de coco » est refusé si « lait » est exclu. Le service de génération doit donc déjà respecter les exclusions dans son prompt. En cas de 422, le membre 4 peut corriger la recette ou en générer une autre à partir de `details`.
+
+Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`check_stock`, `find_excluded_ingredients`). Le membre 4 peut les appeler pour valider une proposition **avant** de l'envoyer.
+
+### Sortie — `Recipe`
+
+```json
+{ "id": "uuid", "title": "Omelette aux épinards", "servings": 2, "prep_minutes": 15,
+  "instructions": ["Battre les oeufs", "..."], "status": "proposed",
+  "created_at": "...", "consumed_at": null,
+  "ingredients": [
+    { "id": "uuid", "position": 0, "name": "Oeufs", "quantity": 4.0, "unit": "unit",
+      "inventory_item_id": "uuid", "is_missing": false, "available_quantity": 6.0 },
+    { "id": "uuid", "position": 2, "name": "Ciboulette", "quantity": 10.0, "unit": "g",
+      "inventory_item_id": null, "is_missing": true, "available_quantity": null } ],
+  "missing_count": 1, "can_consume": true }
+```
+
+- `available_quantity` : ce qu'il reste **maintenant** dans le lot. Le stock peut avoir changé depuis l'enregistrement.
+- `can_consume` : `true` si `/consume` réussirait maintenant. Le frontend s'en sert pour activer le bouton « J'ai préparé ce repas ».
+- Si un lot lié est supprimé de l'inventaire, son ingrédient devient manquant (`is_missing: true`).
+
+`RecipeSummary` (liste) : `id`, `title`, `status`, `prep_minutes`, `created_at`, `consumed_at`, `ingredient_count`, `missing_count`.
+
+### Consommation — `POST /recipes/{id}/consume` (sans corps)
 
 ```json
 // 200
@@ -135,10 +201,14 @@ Prérequis (membre 4) : la recette est enregistrée dans `recipes` avec ses lign
 | Erreur | Cas |
 |---|---|
 | 404 | Recette inexistante ou d'un autre utilisateur |
-| 409 | Recette déjà consommée ; stock insuffisant ; lot supprimé entre-temps |
-| 422 | Unité de l'ingrédient ≠ unité du lot (ex. `g` contre `ml`) |
+| 409 | Recette déjà consommée ou rejetée ; stock insuffisant ; lot supprimé entre-temps |
+| 422 | Unité de l'ingrédient ≠ unité du lot |
 
-**Tout ou rien :** si une seule ligne échoue, aucun stock n'est modifié. Un lot qui tombe à 0 est supprimé de l'inventaire (le mouvement reste dans l'historique).
+**Tout ou rien :** si une seule ligne échoue, aucun stock n'est modifié. Les ingrédients manquants sont ignorés. Un lot qui tombe à 0 est supprimé de l'inventaire ; le mouvement reste dans l'historique.
+
+### `POST /recipes/{id}/discard`
+
+Passe la recette à `discarded`. 409 si elle n'est plus `proposed`.
 
 ## 5. Santé
 
@@ -164,7 +234,7 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 
 ### `POST /recipes/generate` — membre 4
 
-Le backend fournit au service de génération l'inventaire trié (`GET /inventory`) et le profil (`GET /profile`). La recette validée est enregistrée dans `recipes` + `recipe_ingredients` (voir `docs/database-schema.md`) et renvoyée avec son `id`, nécessaire pour `/consume`.
+Entrées : l'inventaire trié par péremption (`GET /inventory`) et le profil (`GET /profile`). Sortie proposée : directement le corps de `POST /recipes` (section 4). L'enregistrement renvoie l'`id` nécessaire pour `/consume`.
 
 ### `GET /shopping-list` — membre 4 + backend
 
