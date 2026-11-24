@@ -30,6 +30,57 @@ Valeur inconnue → erreur au démarrage.
 Le client ne parse ni ne valide rien : une réponse reçue mais invalide est traitée par le
 validateur (régénération) ; seule une absence de réponse donne 502.
 
+## Sortie attendue du LLM (`app/schemas/generation.py`)
+
+```json
+{ "titre": "Omelette aux épinards", "type_repas": "souper", "temps_min": 15,
+  "ingredients": [
+    { "item_id": "uuid-du-lot", "nom": "Oeufs", "quantite": 3, "unite": "unit", "statut": "disponible" },
+    { "item_id": null, "nom": "Ciboulette", "quantite": 5, "unite": "g",
+      "statut": "manquant_facultatif", "substitut": "Persil" } ],
+  "etapes": ["Battre les oeufs", "Cuire 5 min"],
+  "justification": "Les oeufs expirent dans 2 jours" }
+```
+
+`type_repas` : `dejeuner` (matin), `diner` (midi), `souper` (soir), `collation`.
+`statut` : `disponible` (avec `item_id`), `manquant_obligatoire` (seulement `/target`),
+`manquant_facultatif` (`substitut` conseillé). Champs en trop ignorés ; bloc ```` ```json ```` accepté.
+
+## Validateur (`app/services/generation/validator.py`)
+
+Toutes les erreurs sont renvoyées ensemble, au format de `POST /recipes` (`{field, code, message}`),
+avec `field` exprimé dans le JSON du LLM (ex. `ingredients.2.quantite`) pour qu'il se corrige.
+
+| `code` | Règle | Source |
+|---|---|---|
+| `empty_output`, `invalid_json`, `output_too_long`, `invalid_format` | forme de la réponse | `parsing.py` |
+| `item_not_found` | (a) `item_id` absent de l'inventaire (inventé, ou pas un UUID) | `check_stock` (membre 2) + membre 4 |
+| `missing_item_id`, `unexpected_item_id` | `disponible` sans `item_id`, ou manquant avec `item_id` | membre 4 |
+| `insufficient_stock` | (b) quantité convertie > stock du lot (cumulée si le lot sert deux fois) | `check_stock` (membre 2) |
+| `unknown_unit`, `invalid_quantity`, `unit_mismatch` | (c) unité inconnue, quantité ≤ 0 ou illisible, unité ≠ celle du lot | `normalize_quantity` + `check_stock` |
+| `missing_required_not_allowed` | (d) `manquant_obligatoire` hors `/target` | membre 4 |
+| `excluded_ingredient` | (e) terme exclu dans le nom, le **lot lié** ou le substitut | `find_excluded_ingredients` (membre 2) |
+| `dietary_conflict` | (e) préférence alimentaire non respectée | `dietary.py` |
+| `too_long` | (e) `temps_min` > min(temps max du profil, temps disponible) | membre 4 |
+| `wrong_meal_type` | `type_repas` ≠ type demandé | membre 4 |
+| `invalid_recipe_format` | refusé par `RecipeCreate` (ex. `llm_payload` > 64 Ko) | membre 2 |
+
+Recette valide → **corps exact de `POST /recipes`** (`RecipeCreate`) : `servings` = taille du foyer,
+`prep_minutes` = `temps_min`, `instructions` = `etapes`, ingrédients convertis en `g`/`ml`/`unit`,
+`inventory_item_id` = `item_id` pour `disponible` et `null` pour un manquant, `llm_payload` = le JSON
+du LLM tel quel (statut, substitut, justification, type de repas y sont conservés).
+En `/target`, si un obligatoire manque : aucune erreur, mais pas de `RecipeCreate` (rien à enregistrer).
+
+### Limites du contrôle des préférences (à citer dans le rapport)
+
+Les préférences sont envoyées au LLM dans le prompt ; `dietary.py` n'est qu'un **filet de sécurité** :
+liste de mots-clés de base pour végétarien, pescétarien, végétalien/vegan, sans gluten, sans lactose,
+sans porc. Pas de synonymes ni de produits transformés (bouillon, sauces) ; quelques exceptions
+contre les faux positifs (« lait de coco », « pâte de tomate », « farine de riz »), pas toutes.
+Une préférence hors de cette liste (ex. « halal », « keto ») n'est contrôlée que par le prompt
+(`unsupported_preferences()`). Les exclusions ont les mêmes limites (pas de synonymes) : le prompt
+insiste donc sur les synonymes et dérivés.
+
 ## À faire côté backend (membre 2)
 
 Le membre 4 ne modifie aucun fichier existant. Pour intégrer le module :
