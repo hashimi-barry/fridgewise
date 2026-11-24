@@ -6,6 +6,7 @@ Source de vérité : `database/migrations/` (PostgreSQL 16 dans Docker, voir `do
 |---|---|
 | `0000_local_auth.sql` | rôles `anon`, `authenticated`, `fridgewise_api` ; schéma `auth` (comptes, sessions, `auth.uid()`) |
 | `0001_init.sql` | tables de l'application, triggers, RLS, `consume_recipe()` |
+| `0002_recipe_details.sql` | ordre des ingrédients (`position`), index sur `inventory_item_id`, `instructions` obligatoirement une liste JSON |
 
 ## Vue d'ensemble
 
@@ -53,7 +54,7 @@ Index : `(user_id, expiry_date asc nulls last)` pour le tri par péremption.
 | user_id | uuid | défaut `auth.uid()` |
 | title | text | |
 | servings, prep_minutes | int, null | |
-| instructions | jsonb | liste d'étapes |
+| instructions | jsonb | liste d'étapes (doit être un tableau JSON, 0002) |
 | llm_payload | jsonb, null | sortie validée du LLM (traçabilité, débogage) |
 | status | `recipe_status` | `proposed` → `consumed` (ou `discarded`) |
 | consumed_at | timestamptz | non null ⇔ status = consumed |
@@ -63,7 +64,8 @@ Index : `(user_id, expiry_date asc nulls last)` pour le tri par péremption.
 |---|---|---|
 | recipe_id | uuid → recipes (cascade) | |
 | inventory_item_id | uuid → inventory_items, null | **null = ingrédient manquant** |
-| name, quantity, unit | | même unité que le lot lié, sinon `/consume` → 422 |
+| name, quantity, unit | | même unité que le lot lié (vérifié par `POST /recipes`) |
+| position | smallint 0–99 | ordre d'affichage (0002) |
 
 RLS : impossible de lier un ingrédient à un lot ou à une recette d'un autre utilisateur.
 

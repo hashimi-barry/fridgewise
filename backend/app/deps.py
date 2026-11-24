@@ -13,6 +13,7 @@ from app.db import Database
 from app.errors import AppError
 from app.repositories.inventory import InventoryRepository, PgInventoryRepository
 from app.repositories.profile import PgProfileRepository, ProfileRepository
+from app.repositories.recipes import PgRecipeRepository, RecipeRepository
 from app.repositories.stock import PgStockRepository, StockRepository
 from app.services.auth import AuthService
 
@@ -62,3 +63,9 @@ def get_stock_repo(
     user: CurrentUser = Depends(get_current_user), db: Database = Depends(get_database)
 ) -> StockRepository:
     return PgStockRepository(db, user.id)
+
+
+def get_recipe_repo(
+    user: CurrentUser = Depends(get_current_user), db: Database = Depends(get_database)
+) -> RecipeRepository:
+    return PgRecipeRepository(db, user.id)
