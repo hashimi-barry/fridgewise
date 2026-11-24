@@ -88,7 +88,9 @@ def test_a_hallucinated_or_missing_item_id():
 
 def test_missing_ingredient_must_not_have_item_id():
     result = validate(ing("Oeufs", 3, "unit", OEUFS), ing("Lait", 100, "ml", LAIT, statut="manquant_facultatif"))
-    assert codes(result) == [("ingredients.1.item_id", "unexpected_item_id")]
+    # … et il est en stock : le classement est faux aussi
+    assert codes(result) == [("ingredients.1.item_id", "unexpected_item_id"),
+                             ("ingredients.1.statut", "available_in_stock")]
 
 
 # --- (b) quantité <= stock, après conversion ----------------------------------------

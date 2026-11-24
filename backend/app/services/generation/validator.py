@@ -13,6 +13,7 @@ Le LLM propose, le logiciel vérifie et décide. Aucune règle n'est laissée au
       préférences alimentaires -> dietary.py (filet de sécurité) ;
       temps de préparation <= min(temps max du profil, temps disponible)
   + type de repas conforme à la demande ; cohérence statut / item_id
+  + classement vérifié contre le stock : un ingrédient « manquant » ne doit pas être en stock
 
 Sortie : liste d'erreurs {field, code, message} (champs du JSON du LLM, pour qu'il
 puisse se corriger), et, si tout est valide, le corps exact de POST /recipes
@@ -235,6 +236,26 @@ def _check_restrictions(c: CheckedIngredient, ctx: GenerationContext) -> list[Pr
     return problems
 
 
+def _check_classification(c: CheckedIngredient, ctx: GenerationContext) -> list[Problem]:
+    """Un ingrédient déclaré manquant ne doit pas être en stock (classement vérifié contre le stock réel).
+
+    Lot correspondant = tous les mots du nom de l'ingrédient sont dans le nom du lot
+    (« Oeufs » -> lot « Oeufs bio » ; mais « Lait de coco » ne correspond pas au lot « Lait 2 % »),
+    même unité, non périmé, et quantité totale des lots correspondants suffisante.
+    Un lot insuffisant ou périmé laisse l'ingrédient légitimement manquant.
+    """
+    if c.status is IngredientStatus.disponible or c.quantity is None or c.unit is None:
+        return []
+    lots = [lot for lot in ctx.stock.values()
+            if lot.unit is c.unit and lot.expiry_status != "expired" and matches_any(lot.name, [c.name])]
+    if not lots or sum(lot.quantity for lot in lots) < c.quantity:
+        return []
+    listing = ", ".join(f"« {lot.name} » (item_id {lot.id}, {lot.quantity} {lot.unit.value})" for lot in lots)
+    return [_problem(f"ingredients.{c.index}.statut", "available_in_stock",
+                     f"« {c.name} » est déclaré « {c.status.value} » mais il est en stock : {listing}. "
+                     "Utiliser le statut « disponible » avec cet item_id")]
+
+
 def _to_recipe_create(recipe: LLMRecipe, checked: list[CheckedIngredient], payload: dict[str, Any] | None,
                       ctx: GenerationContext) -> RecipeCreate:
     return RecipeCreate.model_validate({
@@ -269,6 +290,7 @@ def validate_recipe(recipe: LLMRecipe, ctx: GenerationContext, payload: dict[str
     errors += _check_stock(checked, ctx)
     for c in checked:
         errors += _check_restrictions(c, ctx)
+        errors += _check_classification(c, ctx)
 
     result = ValidationResult(errors=errors, ingredients=checked)
     if errors or result.missing_required:
