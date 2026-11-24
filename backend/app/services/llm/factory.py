@@ -1,0 +1,27 @@
+"""Choix du client LLM selon LLM_PROVIDER.
+
+`get_llm_client` sert de dépendance FastAPI (`Depends(get_llm_client)`) ; les
+tests la remplacent par un FakeLLMClient avec des réponses prédéfinies.
+Elle ne prend aucun paramètre : sinon FastAPI chercherait à les lire dans la requête.
+"""
+
+from __future__ import annotations
+
+from app.services.llm.client import LLMClient
+from app.services.llm.fake import FakeLLMClient
+from app.services.llm.real import RealLLMClient
+from app.services.llm.settings import LLMSettings, get_llm_settings
+
+
+def make_llm_client(settings: LLMSettings) -> LLMClient:
+    if settings.llm_provider == "fake":
+        # Le « responder » de développement (recette fabriquée à partir du stock)
+        # est branché à l'étape des prompts ; d'ici là : 502 explicite.
+        return FakeLLMClient()
+    if settings.llm_provider == "real":
+        return RealLLMClient()
+    raise ValueError(f"LLM_PROVIDER inconnu : {settings.llm_provider}")  # impossible : validé par LLMSettings
+
+
+def get_llm_client() -> LLMClient:
+    return make_llm_client(get_llm_settings())
