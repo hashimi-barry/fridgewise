@@ -3,3 +3,6 @@
 __pycache__/
 .pytest_cache/
 *.pyc
+
+.ruff_cache/
+**/.streamlit/secrets.toml
