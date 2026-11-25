@@ -38,6 +38,7 @@ class PageSpec:
     endpoints: tuple[str, ...] = ()
     hidden: bool = False  # routable mais absent du menu
     default: bool = False
+    demo_only: bool = False  # enregistré seulement si FRIDGEWISE_DEMO=1
 
     @property
     def path(self) -> Path:
@@ -57,7 +58,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/login:",
         None,
         3,
-        ("POST /api/v1/auth/login (à confirmer)",),
+        ("POST /api/v1/auth/login", "POST /api/v1/auth/refresh"),
         default=True,
     ),
     PageSpec(
@@ -67,7 +68,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/person_add:",
         None,
         3,
-        ("POST /api/v1/auth/signup (à confirmer)",),
+        ("POST /api/v1/auth/signup",),
     ),
     # --- Accueil --------------------------------------------------------------
     PageSpec(
@@ -106,7 +107,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/fact_check:",
         "Inventaire",
         5,
-        ("POST /api/v1/inventory/confirm",),
+        ("POST /api/v1/inventory/batch",),
         hidden=True,
     ),
     # --- Cuisine --------------------------------------------------------------
@@ -156,7 +157,17 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/person:",
         "Compte",
         6,
-        ("GET/PUT /api/v1/profile",),
+        ("GET/PATCH /api/v1/profile",),
+    ),
+    PageSpec(
+        "design_gallery.py",
+        "Système de design",
+        "design",
+        ":material/palette:",
+        "Compte",
+        1,
+        (),
+        demo_only=True,
     ),
 )
 
@@ -165,8 +176,8 @@ def public_pages() -> list[PageSpec]:
     return [p for p in PAGES if not p.requires_auth]
 
 
-def private_pages() -> list[PageSpec]:
-    return [p for p in PAGES if p.requires_auth]
+def private_pages(*, demo: bool = False) -> list[PageSpec]:
+    return [p for p in PAGES if p.requires_auth and (demo or not p.demo_only)]
 
 
 def get_spec(file: str) -> PageSpec:
@@ -188,18 +199,19 @@ def _to_st_page(spec: PageSpec) -> st.Page:
 
 
 def build_navigation(
-    authenticated: bool, logout: Callable[[], None]
+    authenticated: bool, logout: Callable[[], None], *, demo: bool = False
 ) -> list[st.Page] | dict[str, list[st.Page]]:
     """Construit la structure attendue par ``st.navigation``.
 
     Non connecté : uniquement les écrans publics.
     Connecté : écrans privés groupés par section, plus la déconnexion.
+    Les écrans ``demo_only`` n'existent que si le mode démo est actif.
     """
     if not authenticated:
         return [_to_st_page(p) for p in public_pages()]
 
     grouped: dict[str, list[st.Page]] = {section: [] for section in SECTION_ORDER}
-    for spec in private_pages():
+    for spec in private_pages(demo=demo):
         grouped[spec.section].append(_to_st_page(spec))  # type: ignore[index]
     grouped["Compte"].append(
         st.Page(logout, title="Déconnexion", icon=":material/logout:", url_path="deconnexion")
