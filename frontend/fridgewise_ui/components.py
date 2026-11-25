@@ -135,3 +135,36 @@ def loading_skeleton(cards: int = 3) -> None:
     for index in range(cards):
         with grid.container(border=True, key=f"fw-skeleton-{index}"):
             st.html(_SKELETON)
+
+
+# --- Backend ------------------------------------------------------------------
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def _backend_reachable(label: str) -> bool:
+    """Ping de ``/health`` (public, non lié à un utilisateur) mis en cache 20 s."""
+    from fridgewise_ui.api import get_api  # import local : évite un cycle au chargement
+
+    return get_api().health()
+
+
+def connection_status() -> None:
+    """Indicateur discret de la liaison avec le backend (barre latérale)."""
+    from fridgewise_ui.api import backend_label
+
+    label = backend_label()
+    if label == "simulé":
+        st.caption(":material/science: Backend simulé (données fictives)")
+    elif _backend_reachable(label):
+        st.caption(f":green[:material/cloud_done:] Backend connecté · `{label}`")
+    else:
+        st.caption(f":red[:material/cloud_off:] Backend injoignable · `{label}`")
+
+
+def show_api_error(error) -> None:
+    """Affiche une ``ApiError`` : message du backend, puis le détail par champ."""
+    st.error(error.message, icon=":material/error:")
+    for detail in error.details[:5]:
+        st.caption(f"• {detail.message}")
+    if error.retryable:
+        st.caption("Vous pouvez réessayer dans un instant.")

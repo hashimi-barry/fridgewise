@@ -9,7 +9,8 @@ from streamlit.testing.v1 import AppTest
 
 from fridgewise_ui.config import demo_mode
 from fridgewise_ui.navigation import private_pages
-from fridgewise_ui.state import AUTH, AuthSession
+from fridgewise_ui.state import AUTH
+from tests.conftest import make_session
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 DEMO_BUTTON = "Explorer en mode démo"
@@ -22,7 +23,7 @@ def _run(monkeypatch, *, demo: bool, authenticated: bool = False) -> AppTest:
         monkeypatch.delenv("FRIDGEWISE_DEMO", raising=False)
     at = AppTest.from_file(APP, default_timeout=15)
     if authenticated:
-        at.session_state[AUTH] = AuthSession(access_token="t", user_id="u", email="e@x.ca")
+        at.session_state[AUTH] = make_session()
     return at.run()
 
 

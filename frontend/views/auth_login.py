@@ -7,9 +7,12 @@ conservé en session, seul le jeton renvoyé par le backend le sera).
 
 import streamlit as st
 
+from fridgewise_ui.api import ApiError, get_api
+from fridgewise_ui.api.mock import DEMO_EMAIL, DEMO_PASSWORD
+from fridgewise_ui.components import show_api_error
 from fridgewise_ui.config import demo_mode
+from fridgewise_ui.contracts import LoginRequest
 from fridgewise_ui.design.theme import LOGO_MARK_PATH
-from fridgewise_ui.state import AuthSession, set_auth
 
 with st.container(key="fw-hero", gap="small"):
     with st.container(key="fw-hero-mark", width=64):
@@ -44,14 +47,12 @@ st.page_link(
 
 if demo_mode():
     st.divider()
-    st.caption("MODE DÉMO — local uniquement, données fictives")
+    st.caption("MODE DÉMO — local uniquement, compte demo@fridgewise.dev")
     if st.button("Explorer en mode démo", icon=":material/visibility:", width="stretch"):
-        # Jeton factice : il ne vaut rien côté backend (401 → retour à la connexion).
-        set_auth(
-            AuthSession(
-                access_token="demo-local",  # noqa: S106 - jeton factice, mode démo
-                user_id="demo",
-                email="demo@fridgewise.dev",
-            )
-        )
-        st.rerun()
+        # Compte de démo du backend (database/seed.sql), aussi présent dans le simulé.
+        try:
+            get_api().login(LoginRequest(email=DEMO_EMAIL, password=DEMO_PASSWORD))
+        except ApiError as error:
+            show_api_error(error)
+        else:
+            st.rerun()

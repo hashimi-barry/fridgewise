@@ -8,7 +8,8 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from fridgewise_ui.navigation import PAGES, private_pages, public_pages
-from fridgewise_ui.state import AUTH, AuthSession
+from fridgewise_ui.state import AUTH
+from tests.conftest import make_session
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 TIMEOUT = 15
@@ -22,7 +23,7 @@ def _headings(at: AppTest) -> list[str]:
 def _app(authenticated: bool) -> AppTest:
     at = AppTest.from_file(APP, default_timeout=TIMEOUT)
     if authenticated:
-        at.session_state[AUTH] = AuthSession(access_token="t", user_id="u", email="e@x.ca")
+        at.session_state[AUTH] = make_session()
     return at
 
 

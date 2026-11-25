@@ -78,7 +78,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/home:",
         "Accueil",
         7,
-        ("GET /api/v1/recipes/suggestion", "GET /api/v1/inventory"),
+        ("POST /api/v1/recipes/generate (membre 4, à définir)", "GET /api/v1/inventory"),
         default=True,
     ),
     # --- Inventaire -----------------------------------------------------------
@@ -89,7 +89,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/kitchen:",
         "Inventaire",
         4,
-        ("GET/POST/PATCH/DELETE /api/v1/inventory",),
+        ("GET/POST/PATCH/DELETE /api/v1/inventory", "GET /api/v1/categories"),
     ),
     PageSpec(
         "add_items.py",
@@ -98,7 +98,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/add_a_photo:",
         "Inventaire",
         5,
-        ("POST /api/v1/ai/extract",),
+        ("POST /api/v1/ai/extract (membre 3, proposé)",),
     ),
     PageSpec(
         "confirm_extraction.py",
@@ -118,7 +118,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/restaurant:",
         "Cuisine",
         8,
-        ("POST /api/v1/recipes/generate",),
+        ("POST /api/v1/recipes/generate (membre 4, à définir)", "GET /api/v1/profile"),
     ),
     PageSpec(
         "target_dish.py",
@@ -127,7 +127,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/search:",
         "Cuisine",
         9,
-        ("POST /api/v1/recipes/target",),
+        ("POST /api/v1/recipes/generate (membre 4, à définir)",),
     ),
     PageSpec(
         "recipe.py",
@@ -136,7 +136,12 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/menu_book:",
         "Cuisine",
         8,
-        ("POST /api/v1/recipes/{id}/consume", "POST /api/v1/recipes/{id}/rating"),
+        (
+            "GET /api/v1/recipes/{id}",
+            "POST /api/v1/recipes/{id}/consume",
+            "POST /api/v1/recipes/{id}/discard",
+            "Note 1 à 5 : endpoint à ajouter",
+        ),
         hidden=True,
     ),
     # --- Courses --------------------------------------------------------------
@@ -147,7 +152,11 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/shopping_cart:",
         "Courses",
         9,
-        ("GET/POST /api/v1/shopping-list",),
+        (
+            "GET/POST/PATCH/DELETE /api/v1/shopping-list",
+            "POST /api/v1/shopping-list/from-recipe/{id}",
+            "POST /api/v1/shopping-list/{id}/purchase",
+        ),
     ),
     # --- Compte ---------------------------------------------------------------
     PageSpec(
