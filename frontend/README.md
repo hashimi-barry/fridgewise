@@ -14,6 +14,21 @@ pip install -r requirements-dev.txt
 streamlit run app.py             # http://localhost:8501
 ```
 
+### Voir l'interface sans backend (mode démo)
+
+Le mode démo ajoute sur la connexion un bouton « Explorer en mode démo » et une page
+« Système de design » avec des données fictives. Local uniquement.
+
+```bash
+FRIDGEWISE_DEMO=1 streamlit run app.py          # macOS / Linux
+```
+
+```powershell
+$env:FRIDGEWISE_DEMO = "1"; streamlit run app.py  # Windows PowerShell
+```
+
+Le thème suit le réglage clair/sombre du système ; il se change aussi dans le menu ⋮ → Settings.
+
 ## Vérifier
 
 ```bash
@@ -30,7 +45,10 @@ frontend/
 ├── fridgewise_ui/
 │   ├── navigation.py      # registre des écrans + contrôle d'accès
 │   ├── state.py           # clés de st.session_state (source unique)
-│   └── components.py      # composants d'interface réutilisables
+│   ├── config.py          # variables d'environnement (mode démo)
+│   ├── components.py      # composants d'interface réutilisables
+│   └── design/            # jetons, styles.css (animations), logo, application du thème
+├── static/fonts/          # Inter et Fraunces auto-hébergées (licence OFL)
 ├── tests/                 # pytest + streamlit.testing.v1.AppTest
 └── .streamlit/config.toml # configuration (aucun secret)
 ```

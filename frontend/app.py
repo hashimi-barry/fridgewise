@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import streamlit as st
 
+from fridgewise_ui.config import demo_mode
+from fridgewise_ui.design import apply_design
 from fridgewise_ui.navigation import build_navigation
 from fridgewise_ui.state import clear_session, init_state, is_authenticated
 
@@ -27,6 +29,7 @@ def logout() -> None:
 
 st.set_page_config(page_title="FridgeWise", page_icon=":material/kitchen:", layout="centered")
 init_state()
+apply_design()
 
-navigation = build_navigation(authenticated=is_authenticated(), logout=logout)
+navigation = build_navigation(authenticated=is_authenticated(), logout=logout, demo=demo_mode())
 st.navigation(navigation, position="sidebar").run()
