@@ -28,6 +28,7 @@ testée, puis démontrée avant de passer à la suivante.
 | # | Pièce | Écrans / couches | Dépend de | Cible |
 |---|---|---|---|---|
 | 1 | Socle | Navigation, état de session, registre d'écrans, CI | — | 20 nov. ✅ |
+| 1b | Système de design | Thème clair/sombre, polices, composants, animations, mode démo | — | 24 nov. ✅ |
 | 2 | Contrats et client API | Modèles Pydantic, client httpx, erreurs, backend simulé | Doc v2 | 22 nov. |
 | 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 (endpoint auth) | 23 nov. |
 | 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. |
@@ -53,6 +54,21 @@ Les dates sont une proposition : l'examen du 4 décembre réduit la semaine 4. L
     sur la connexion ;
   - une session authentifiée voit les 5 sections et atterrit sur le tableau de bord ;
   - chaque écran s'affiche sans exception ; `ruff` et `pytest` passent.
+
+### Pièce 1b — Système de design ✅
+
+- **Livré :** thème natif clair/sombre (`.streamlit/config.toml`), polices Inter et Fraunces
+  auto-hébergées (`static/fonts`, licence OFL), jetons (`fridgewise_ui/design/tokens.py`),
+  feuille de style limitée aux classes stables `.st-key-fw-*` (apparition, survol, cascade,
+  squelettes, respect de `prefers-reduced-motion`), composants (carte d'aliment, badge de
+  péremption, tuile de statistique, état vide, chargement), logo, écran de connexion mis en
+  page, mode démo (`FRIDGEWISE_DEMO=1`) avec galerie du système de design.
+- **Alignement backend :** le badge affiche directement `expiry_status` (`expired`,
+  `expiring_soon`, `ok`, `unknown`) calculé par le backend ; les noms de paramètres des
+  composants suivent le contrat (`name`, `quantity`, `unit`, `expiry_is_estimated`…).
+- **Critères de sortie :** contrastes WCAG calculés par les tests (texte ≥ 4,5:1, composants
+  ≥ 3:1, texte blanc des boutons primaires ≥ 4,5:1) ; mode démo absent par défaut ; rendu
+  vérifié en clair, sombre et mobile (390 px).
 
 ### Pièce 2 — Contrats et client API
 
@@ -131,7 +147,19 @@ Les dates sont une proposition : l'examen du 4 décembre réduit la semaine 4. L
   démonstration du 11 décembre.
 - **Critères de sortie :** parcours complet démontré contre le vrai backend.
 
-## Points à faire trancher par l'équipe
+## Mise à jour après le récap backend (Hassimiou, PR `feature/inventory`)
+
+Réglés par le backend : authentification (`/auth/signup|login|refresh|logout|me`), taille du
+foyer dans le profil, seuil « bientôt » (3 jours, `expiry_status` calculé côté serveur),
+enregistrement après photo (`POST /inventory/batch`, 50 aliments max), `PATCH /profile`,
+unités canoniques `g`, `ml`, `unit`, code 409 sur `/recipes/{id}/consume`, rafraîchissement
+sur `token_expired`.
+
+Encore ouverts pour le frontend : champ d'emplacement (frigo, congélateur, garde-manger) non
+mentionné dans le récap, à confirmer ; catégories en liste fermée (recommandé) ; champ
+`confidence` retiré par le frontend avant `POST /inventory/batch` (recommandé).
+
+## Points à faire trancher par l'équipe (version initiale)
 
 Écarts relevés dans le document v2 qui touchent le frontend. À régler par PR sur
 `docs/api-contracts.md` avant la pièce concernée.
