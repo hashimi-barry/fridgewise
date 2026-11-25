@@ -118,7 +118,7 @@ class MockApi:
 
     def _user(self) -> str:
         session = self._store.get()
-        if session is None:
+        if session is None or session.user.id not in self._profiles:
             raise ApiError(401, "unauthenticated", "Authentification requise.")
         return session.user.id
 

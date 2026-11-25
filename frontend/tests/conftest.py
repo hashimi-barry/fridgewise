@@ -39,6 +39,14 @@ def store() -> MemoryStore:
     return MemoryStore(make_session())
 
 
+def login_demo(at):
+    """Connecte l'AppTest au compte de démo par le vrai formulaire (backend simulé)."""
+    at.text_input(key="fw-login-email").input("demo@fridgewise.dev")
+    at.text_input(key="fw-login-password").input("demo1234")
+    next(b for b in at.button if b.label == "Se connecter").click().run()
+    return at
+
+
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
     """Chaque test part d'un environnement neutre (pas de démo, mode http)."""
