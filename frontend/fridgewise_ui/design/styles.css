@@ -1,0 +1,109 @@
+/*
+ * FridgeWise — compléments visuels au thème natif.
+ * Ne cible que les classes générées par les clés de widgets (.st-key-fw-*),
+ * stables entre versions, et le variable CSS de couleur primaire du thème.
+ * Toute animation est désactivée si l'utilisateur préfère moins de mouvement.
+ */
+
+/* --- Animations de base ------------------------------------------------- */
+@keyframes fw-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fw-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes fw-shimmer {
+  from { background-position: -200% 0; }
+  to   { background-position: 200% 0; }
+}
+
+@keyframes fw-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+/* --- En-tête d'écran ---------------------------------------------------- */
+.st-key-fw-header {
+  animation: fw-fade 420ms ease-out both;
+}
+
+/* --- Bandeau d'accueil (connexion) -------------------------------------- */
+.st-key-fw-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 2rem 1.75rem !important;
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(124, 203, 162, 0.28), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, rgba(245, 165, 74, 0.18), transparent 55%);
+  animation: fw-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.st-key-fw-hero-mark {
+  animation: fw-float 5s ease-in-out infinite;
+}
+
+/* --- Cartes (aliments, statistiques, sections) -------------------------- */
+[class*="st-key-fw-card"],
+[class*="st-key-fw-stat"] {
+  animation: fw-rise 460ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+[class*="st-key-fw-card"]:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 28px -14px rgba(23, 33, 28, 0.35);
+}
+
+/* Léger décalage d'apparition dans les grilles : effet « cascade ». */
+[class*="st-key-fw-grid"] > div:nth-child(2) [class*="st-key-fw-card"] { animation-delay: 50ms; }
+[class*="st-key-fw-grid"] > div:nth-child(3) [class*="st-key-fw-card"] { animation-delay: 100ms; }
+[class*="st-key-fw-grid"] > div:nth-child(4) [class*="st-key-fw-card"] { animation-delay: 150ms; }
+[class*="st-key-fw-grid"] > div:nth-child(n+5) [class*="st-key-fw-card"] { animation-delay: 200ms; }
+
+/* Liseré de statut à gauche des cartes d'aliments (complète le badge texte). */
+[class*="st-key-fw-card-expired"]       { border-left: 4px solid #B42318 !important; }
+[class*="st-key-fw-card-expiring_soon"] { border-left: 4px solid #D97706 !important; }
+[class*="st-key-fw-card-ok"]            { border-left: 4px solid #3F8F68 !important; }
+[class*="st-key-fw-card-unknown"]       { border-left: 4px solid #8A948F !important; }
+
+/* --- Squelette de chargement -------------------------------------------- */
+.fw-skeleton {
+  height: 1rem;
+  margin: 0.5rem 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    rgba(127, 140, 133, 0.12) 25%,
+    rgba(127, 140, 133, 0.28) 50%,
+    rgba(127, 140, 133, 0.12) 75%);
+  background-size: 200% 100%;
+  animation: fw-shimmer 1.4s linear infinite;
+}
+.fw-skeleton.fw-skeleton--title { height: 1.5rem; width: 55%; }
+.fw-skeleton.fw-skeleton--short { width: 35%; }
+
+/* --- État vide ----------------------------------------------------------- */
+.st-key-fw-empty {
+  text-align: center;
+  padding: 2.5rem 1rem !important;
+  animation: fw-fade 400ms ease-out both;
+}
+
+/* --- Mobile -------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .st-key-fw-hero { padding: 1.5rem 1.25rem !important; }
+  [class*="st-key-fw-card"]:hover { transform: none; }
+}
+
+/* --- Accessibilité : moins de mouvement ---------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
