@@ -1,0 +1,148 @@
+# Plan de progression du frontend (Membre 1)
+
+Référence : *FridgeWise — Organisation du développement (v2)*. Ce plan découpe le travail du
+Membre 1 en **10 pièces**. Chaque pièce est livrée par une Pull Request distincte vers `develop`,
+testée, puis démontrée avant de passer à la suivante.
+
+## Principes qui guident chaque pièce
+
+1. **Fidèle au projet.** Chaque écran correspond à un élément présenté le 30 octobre. Le frontend
+   affiche et fait confirmer : il ne décide jamais d'une quantité, d'une date ou d'une opération de
+   stock (règle « le LLM propose, le logiciel vérifie, l'utilisateur confirme »).
+2. **Intégrable dès le premier jour.** Le frontend ne parle qu'au backend, exclusivement via
+   `fridgewise_ui/api/`. Un **backend simulé** respectant `docs/api-contracts.md` permet d'avancer
+   sans attendre les autres modules. On bascule vers le vrai backend par une variable
+   d'environnement, sans toucher aux vues.
+3. **Contrats d'abord.** Les modèles Pydantic du frontend reprennent mot pour mot les modèles de
+   données du document v2. Tout écart découvert est remonté à l'équipe (section « Points à faire
+   trancher ») plutôt que contourné en silence.
+4. **Testé avant d'avancer.** Une pièce n'est terminée que si ses critères de sortie sont verts :
+   `ruff`, `pytest` (AppTest pour les écrans, `httpx.MockTransport` pour le client) et une
+   vérification manuelle dans le navigateur.
+5. **Sécurité par conception.** Aucun secret côté frontend ; jeton uniquement en session ; aucun
+   rendu HTML de texte venant de l'utilisateur ou du LLM ; type et taille des images vérifiés avant
+   envoi (et revérifiés par le backend).
+
+## Vue d'ensemble
+
+| # | Pièce | Écrans / couches | Dépend de | Cible |
+|---|---|---|---|---|
+| 1 | Socle | Navigation, état de session, registre d'écrans, CI | — | 20 nov. ✅ |
+| 2 | Contrats et client API | Modèles Pydantic, client httpx, erreurs, backend simulé | Doc v2 | 22 nov. |
+| 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 (endpoint auth) | 23 nov. |
+| 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. |
+| 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 27 nov. |
+| 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 28 nov. |
+| 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 30 nov. |
+| 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 2 déc. |
+| 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | 3 déc. |
+| 10 | Qualité et démo | Messages d'erreur, accessibilité, test utilisateurs, scénarios de démo | Tous | 6 déc. |
+
+Les dates sont une proposition : l'examen du 4 décembre réduit la semaine 4. Les bonus
+(notifications, code-barres, inventaire partagé) ne démarrent qu'après la pièce 9.
+
+## Détail des pièces
+
+### Pièce 1 — Socle ✅
+
+- **Livré :** structure `frontend/`, `app.py` avec `st.navigation` dynamique, registre déclaratif
+  des 11 écrans (`fridgewise_ui/navigation.py`) avec l'endpoint consommé par chacun, état de
+  session centralisé (`fridgewise_ui/state.py`), écrans provisoires, configuration Streamlit, CI.
+- **Critères de sortie :**
+  - un anonyme ne voit que Connexion et Inscription ; une URL directe vers un écran privé retombe
+    sur la connexion ;
+  - une session authentifiée voit les 5 sections et atterrit sur le tableau de bord ;
+  - chaque écran s'affiche sans exception ; `ruff` et `pytest` passent.
+
+### Pièce 2 — Contrats et client API
+
+- **Livré :** `fridgewise_ui/contracts/` (article d'inventaire, profil, recette, ingrédient,
+  enveloppe d'erreur, unités et emplacements canoniques) ; `fridgewise_ui/api/` avec une interface
+  unique, une implémentation httpx (délai de lecture long pour les appels LLM, jeton passé par
+  requête, jamais mis en cache) et un backend simulé en mémoire avec un jeu de données de
+  démonstration ; correspondance code d'erreur → message en français.
+- **Intégration :** les chemins et formats sont ceux du tableau « Contrats d'intégration » du
+  document v2. Configuration : `FRIDGEWISE_API_MODE=mock|http`, `FRIDGEWISE_BACKEND_URL`.
+- **Critères de sortie :** chaque code HTTP du contrat (400, 401, 403, 404, 422, 502) et chaque
+  erreur réseau donnent une `ApiError` typée ; les réponses du backend simulé valident les
+  modèles ; une réponse non conforme au contrat est rejetée.
+
+### Pièce 3 — Authentification
+
+- **Livré :** formulaires de connexion et d'inscription (`st.form`, validation du courriel),
+  déconnexion, purge de session et retour à la connexion sur tout 401.
+- **Critères de sortie :** parcours connexion → tableau de bord → déconnexion testé ; mauvais
+  identifiants → message clair sans divulguer si le compte existe ; mot de passe jamais conservé
+  en session.
+
+### Pièce 4 — Inventaire
+
+- **Livré :** onglets frigo / congélateur / garde-manger, tri par date de péremption, recherche,
+  badges *Expiré / Urgent / Bientôt / OK* (icône + texte + couleur, jamais la couleur seule),
+  mention « estimée » pour les dates FoodKeeper, formulaire d'ajout manuel, modification,
+  suppression avec confirmation, consommation partielle (¼, ½, tout).
+- **Critères de sortie :** seuils de péremption testés aux bornes ; les unités proposées sont
+  uniquement `g`, `ml`, `unite` ; toute écriture passe par l'API.
+
+### Pièce 5 — Ajout par photo et confirmation
+
+- **Livré :** caméra ou import (JPEG, PNG, WebP, 8 Mo max), indicateur d'étapes pendant
+  l'extraction, écran de confirmation `st.data_editor` (lignes incertaines en premier, compteur
+  « N champs à vérifier », ajout et suppression de lignes), enregistrement via
+  `POST /api/v1/inventory/confirm`, repli vers la saisie manuelle en cas d'échec.
+- **Critères de sortie :** rien n'est enregistré sans clic explicite ; les corrections sont
+  revalidées par Pydantic avant envoi ; une erreur 422 ou 502 conserve la photo et propose de
+  réessayer.
+
+### Pièce 6 — Profil
+
+- **Livré :** restrictions et préférences (listes), temps maximal de préparation, sauvegarde via
+  `PUT /api/v1/profile`.
+- **Critères de sortie :** chargement et sauvegarde testés ; valeurs invalides refusées avant envoi.
+
+### Pièce 7 — Tableau de bord
+
+- **Livré :** suggestion du moment (type de repas déterminé par le backend) dans un fragment isolé
+  avec repli « Suggestion indisponible, réessayer » ; 5 aliments à consommer en priorité ; accès
+  rapides.
+- **Critères de sortie :** une panne du service de génération n'empêche pas l'affichage du reste
+  du tableau de bord.
+
+### Pièce 8 — Repas sur demande et recette
+
+- **Livré :** formulaire type de repas et temps disponible ; vue Recette : « Pourquoi cette
+  recette ? », ingrédients groupés par statut, étapes à cocher, mention « recette générée par IA » ;
+  modale « J'ai préparé ce repas » récapitulant les décréments avant confirmation ; note de 1 à 5.
+- **Critères de sortie :** aucun décrément sans confirmation ; erreur 422 (sortie invalide après
+  régénération) affichée comme message clair, jamais comme recette.
+
+### Pièce 9 — Plat ciblé et liste d'épicerie
+
+- **Livré :** saisie du plat, trois listes (disponibles, manquants obligatoires, manquants
+  facultatifs + substitut), recette verrouillée tant qu'un obligatoire manque, bouton
+  « Ajouter les manquants à la liste », liste d'épicerie groupée par catégorie avec cases à cocher.
+- **Critères de sortie :** le verrouillage dépend du classement renvoyé par le backend, pas d'un
+  calcul local.
+
+### Pièce 10 — Qualité, évaluation et démo
+
+- **Livré :** revue de tous les messages d'erreur, passe d'accessibilité (clavier, contraste
+  ≥ 4,5:1), test auprès de 5 à 10 étudiants (indicateur de satisfaction), scénarios de la
+  démonstration du 11 décembre.
+- **Critères de sortie :** parcours complet démontré contre le vrai backend.
+
+## Points à faire trancher par l'équipe
+
+Écarts relevés dans le document v2 qui touchent le frontend. À régler par PR sur
+`docs/api-contracts.md` avant la pièce concernée.
+
+| # | Point | Proposition du frontend | Concerne | Avant la pièce |
+|---|---|---|---|---|
+| 1 | Aucun endpoint d'authentification dans le contrat, alors que le frontend ne doit parler qu'au backend | `POST /api/v1/auth/signup`, `POST /api/v1/auth/login` (renvoie `access_token`, `user_id`, `email`) | Membre 2 | 3 |
+| 2 | Format des champs incertains dans la réponse de `/ai/extract` non défini | `champs_incertains: list[str]` par produit (noms de champs) | Membre 3 | 5 |
+| 3 | Seuils d'alerte de péremption non définis | *Urgent* ≤ 3 jours (aligné sur l'indicateur anti-gaspillage), *Bientôt* 4 à 7 jours ; calculés par le backend ou par une fonction partagée | Membres 2 et 4 | 4 |
+| 4 | Consommation partielle hors repas non prévue | `PATCH /api/v1/inventory/{id}` avec la nouvelle quantité | Membre 2 | 4 |
+| 5 | Le format de recette n'a pas d'`id`, alors que `/recipes/{id}/consume` et `/rating` en exigent un | Le backend attribue un `id` à chaque proposition journalisée et le renvoie | Membres 2 et 4 | 8 |
+| 6 | Ajout des manquants à la liste d'épicerie : charge utile de `POST /shopping-list` non définie | Liste d'objets `{nom, quantite, unite}` | Membre 4 | 9 |
+| 7 | Nombre de portions absent du profil | Champ `portions` (entier ≥ 1) | Membres 2 et 4 | 6 |
+| 8 | Source unique des modèles Pydantic | Un paquet partagé importé par le backend et le frontend, ou génération depuis l'OpenAPI de FastAPI | Tous | 2 |
