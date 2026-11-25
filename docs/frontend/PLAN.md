@@ -29,7 +29,7 @@ testée, puis démontrée avant de passer à la suivante.
 |---|---|---|---|---|
 | 1 | Socle | Navigation, état de session, registre d'écrans, CI | — | 20 nov. ✅ |
 | 1b | Système de design | Thème clair/sombre, polices, composants, animations, mode démo | — | 24 nov. ✅ |
-| 2 | Contrats et client API | Modèles Pydantic, client httpx, erreurs, backend simulé | Doc v2 | 22 nov. |
+| 2 | Contrats et client API | Modèles Pydantic, client httpx, erreurs, backend simulé | Membre 2 | 25 nov. ✅ |
 | 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 (endpoint auth) | 23 nov. |
 | 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. |
 | 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 27 nov. |
@@ -70,7 +70,19 @@ Les dates sont une proposition : l'examen du 4 décembre réduit la semaine 4. L
   ≥ 3:1, texte blanc des boutons primaires ≥ 4,5:1) ; mode démo absent par défaut ; rendu
   vérifié en clair, sombre et mobile (390 px).
 
-### Pièce 2 — Contrats et client API
+### Pièce 2 — Contrats et client API ✅
+
+**Livré (25 nov.) :** `fridgewise_ui/contracts/` calqué sur les schémas du backend ;
+`fridgewise_ui/api/` avec `HttpApi` (jeton par requête, rafraîchissement unique sur
+`token_expired`, erreurs typées, réponses validées), `MockApi` fidèle au contrat, `get_api()`
+selon `FRIDGEWISE_API_MODE` ; indicateur de liaison dans la barre latérale ; bouton démo
+connecté au compte `demo@fridgewise.dev`. Garde-fou : `tests/test_contracts.py` compare nos
+modèles à l'instantané OpenAPI du backend (`scripts/update_openapi_snapshot.py`). Vérifié
+contre le vrai backend : `tests/integration` (10 tests, ignorés sans
+`FRIDGEWISE_INTEGRATION_URL`).
+
+**Plan initial :**
+
 
 - **Livré :** `fridgewise_ui/contracts/` (article d'inventaire, profil, recette, ingrédient,
   enveloppe d'erreur, unités et emplacements canoniques) ; `fridgewise_ui/api/` avec une interface
@@ -155,7 +167,9 @@ enregistrement après photo (`POST /inventory/batch`, 50 aliments max), `PATCH /
 unités canoniques `g`, `ml`, `unit`, code 409 sur `/recipes/{id}/consume`, rafraîchissement
 sur `token_expired`.
 
-Encore ouverts pour le frontend : champ d'emplacement (frigo, congélateur, garde-manger) non
+Encore ouverts pour le frontend (message envoyé à l'équipe) : note de 1 à 5 sans endpoint ;
+justification et ingrédients facultatifs avec substitut absents du format de recette ;
+champ d'emplacement (frigo, congélateur, garde-manger) non
 mentionné dans le récap, à confirmer ; catégories en liste fermée (recommandé) ; champ
 `confidence` retiré par le frontend avant `POST /inventory/batch` (recommandé).
 

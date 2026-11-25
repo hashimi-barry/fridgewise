@@ -14,26 +14,44 @@ pip install -r requirements-dev.txt
 streamlit run app.py             # http://localhost:8501
 ```
 
-### Voir l'interface sans backend (mode démo)
+### Modes de fonctionnement
 
-Le mode démo ajoute sur la connexion un bouton « Explorer en mode démo » et une page
-« Système de design » avec des données fictives. Local uniquement.
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `FRIDGEWISE_DEMO=1` | Bouton « Explorer en mode démo » et page « Système de design » | désactivé |
+| `FRIDGEWISE_API_MODE` | `mock` (backend simulé) ou `http` (vrai backend) | `mock` si démo, sinon `http` |
+| `FRIDGEWISE_BACKEND_URL` | Adresse du backend FastAPI | `http://localhost:8000` |
 
-```bash
-FRIDGEWISE_DEMO=1 streamlit run app.py          # macOS / Linux
-```
+L'état de la liaison s'affiche en bas de la barre latérale.
+
+**Sans backend** (données fictives) :
 
 ```powershell
-$env:FRIDGEWISE_DEMO = "1"; streamlit run app.py  # Windows PowerShell
+$env:FRIDGEWISE_DEMO = "1"; python -m streamlit run app.py
 ```
 
-Le thème suit le réglage clair/sombre du système ; il se change aussi dans le menu ⋮ → Settings.
+**Avec le vrai backend** (démarré selon `backend/README.md`) : le bouton démo se connecte au
+compte `demo@fridgewise.dev` du `seed.sql`.
+
+```powershell
+$env:FRIDGEWISE_DEMO = "1"; $env:FRIDGEWISE_API_MODE = "http"; python -m streamlit run app.py
+```
+
+Sous macOS ou Linux : `FRIDGEWISE_DEMO=1 FRIDGEWISE_API_MODE=http streamlit run app.py`.
 
 ## Vérifier
 
 ```bash
 ruff check . && ruff format --check .
-pytest
+pytest                                    # unitaires (sans backend)
+FRIDGEWISE_INTEGRATION_URL=http://localhost:8000 pytest tests/integration   # vrai backend
+```
+
+Contrat d'API : après un changement côté backend, régénérer l'instantané depuis la racine du
+dépôt (avec l'environnement Python du backend), puis relancer `pytest` :
+
+```bash
+python frontend/scripts/update_openapi_snapshot.py
 ```
 
 ## Organisation
@@ -45,7 +63,9 @@ frontend/
 ├── fridgewise_ui/
 │   ├── navigation.py      # registre des écrans + contrôle d'accès
 │   ├── state.py           # clés de st.session_state (source unique)
-│   ├── config.py          # variables d'environnement (mode démo)
+│   ├── config.py          # variables d'environnement (démo, mode d'API, URL)
+│   ├── contracts/         # modèles Pydantic calqués sur le backend
+│   ├── api/               # get_api() : HttpApi (vrai backend) ou MockApi (simulé)
 │   ├── components.py      # composants d'interface réutilisables
 │   └── design/            # jetons, styles.css (animations), logo, application du thème
 ├── static/fonts/          # Inter et Fraunces auto-hébergées (licence OFL)

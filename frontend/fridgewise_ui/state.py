@@ -4,23 +4,28 @@ Toutes les clés de ``st.session_state`` utilisées par l'application sont
 déclarées ici. Aucune vue ne doit inventer sa propre clé : cela évite les
 collisions et rend la déconnexion exhaustive.
 
-Sécurité : le jeton d'accès vit uniquement dans la session du navigateur
-courant (``st.session_state`` est isolé par onglet). Il n'est jamais mis en
-cache partagé (``st.cache_*``), jamais journalisé et jamais affiché.
+Sécurité : les jetons (accès et rafraîchissement) vivent uniquement dans la session du navigateur
+courant (``st.session_state`` est isolé par onglet). Ils ne sont jamais mis
+en cache partagé (``st.cache_*``), jamais journalisés et jamais affichés
+(``SecretStr`` masque leur valeur dans ``repr``).
 """
 
 from __future__ import annotations
 
 from collections.abc import MutableMapping
-from dataclasses import dataclass
 from typing import Any
 
 import streamlit as st
+
+from fridgewise_ui.contracts.auth import AuthSession
 
 # --- Clés de session (source unique) ---------------------------------------
 AUTH = "auth"  # AuthSession | None
 PENDING_EXTRACTION = "pending_extraction"  # produits extraits en attente de confirmation
 CURRENT_RECIPE = "current_recipe"  # recette ouverte dans la vue Recette
+# Backend simulé (mode mock) : une instance par session de navigateur. Volontairement
+# hors de _DEFAULTS pour que la déconnexion ne perde pas les données de démonstration.
+MOCK_BACKEND = "mock_backend"
 
 # Valeurs initiales. Toute nouvelle clé doit être ajoutée ici.
 _DEFAULTS: dict[str, Any] = {
@@ -28,22 +33,6 @@ _DEFAULTS: dict[str, Any] = {
     PENDING_EXTRACTION: None,
     CURRENT_RECIPE: None,
 }
-
-
-@dataclass(frozen=True, slots=True)
-class AuthSession:
-    """Session authentifiée renvoyée par le backend.
-
-    ``__repr__`` masque le jeton pour qu'il ne fuie pas dans un log ou une
-    trace d'erreur affichée.
-    """
-
-    access_token: str
-    user_id: str
-    email: str
-
-    def __repr__(self) -> str:  # pragma: no cover - trivial
-        return f"AuthSession(user_id={self.user_id!r}, email={self.email!r}, access_token='***')"
 
 
 def _store(state: MutableMapping[str, Any] | None) -> MutableMapping[str, Any]:
@@ -65,7 +54,7 @@ def get_auth(state: MutableMapping[str, Any] | None = None) -> AuthSession | Non
 
 def is_authenticated(state: MutableMapping[str, Any] | None = None) -> bool:
     auth = get_auth(state)
-    return auth is not None and bool(auth.access_token)
+    return auth is not None and bool(auth.access_token.get_secret_value())
 
 
 def set_auth(session: AuthSession, state: MutableMapping[str, Any] | None = None) -> None:

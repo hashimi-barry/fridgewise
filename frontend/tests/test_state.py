@@ -1,11 +1,11 @@
 """Tests unitaires de l'état de session (sans Streamlit en cours d'exécution)."""
 
 from fridgewise_ui import state
-from fridgewise_ui.state import AuthSession
+from tests.conftest import make_session
 
 
-def _session() -> AuthSession:
-    return AuthSession(access_token="jeton-test", user_id="u-1", email="a@b.ca")
+def _session():
+    return make_session(access="jeton-test", refresh="refresh-test")
 
 
 def test_init_cree_toutes_les_cles_sans_ecraser():
@@ -28,7 +28,7 @@ def test_valeur_non_typee_n_authentifie_pas():
 
 
 def test_jeton_vide_n_authentifie_pas():
-    store = {state.AUTH: AuthSession(access_token="", user_id="u", email="e")}
+    store = {state.AUTH: make_session(access="")}
     assert state.is_authenticated(store) is False
 
 
@@ -42,5 +42,7 @@ def test_deconnexion_remet_tout_a_zero():
     assert store[state.PENDING_EXTRACTION] is None
 
 
-def test_repr_masque_le_jeton():
-    assert "jeton-test" not in repr(_session())
+def test_repr_masque_les_jetons():
+    text = repr(_session())
+    assert "jeton-test" not in text
+    assert "refresh-test" not in text
