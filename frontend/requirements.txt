@@ -2,4 +2,4 @@
 # Streamlit publie environ toutes les deux semaines, on fixe la mineure testée.
 streamlit>=1.67,<1.68
 httpx>=0.28,<0.29
-pydantic>=2.13,<3
+pydantic[email]>=2.13,<3

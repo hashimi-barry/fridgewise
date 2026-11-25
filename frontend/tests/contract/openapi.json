@@ -1,0 +1,2600 @@
+{
+ "components": {
+  "schemas": {
+   "AuthSession": {
+    "properties": {
+     "access_token": {
+      "title": "Access Token",
+      "type": "string"
+     },
+     "expires_in": {
+      "title": "Expires In",
+      "type": "integer"
+     },
+     "refresh_token": {
+      "title": "Refresh Token",
+      "type": "string"
+     },
+     "token_type": {
+      "default": "bearer",
+      "title": "Token Type",
+      "type": "string"
+     },
+     "user": {
+      "$ref": "#/components/schemas/AuthUser"
+     }
+    },
+    "required": [
+     "access_token",
+     "refresh_token",
+     "expires_in",
+     "user"
+    ],
+    "title": "AuthSession",
+    "type": "object"
+   },
+   "AuthUser": {
+    "properties": {
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "AuthUser",
+    "type": "object"
+   },
+   "Category": {
+    "enum": [
+     "fruits",
+     "legumes",
+     "viandes",
+     "poissons",
+     "produits_laitiers",
+     "oeufs",
+     "boulangerie",
+     "epicerie_seche",
+     "conserves",
+     "surgeles",
+     "condiments",
+     "boissons",
+     "collations",
+     "autre"
+    ],
+    "title": "Category",
+    "type": "string"
+   },
+   "CategoryOut": {
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "value": {
+      "$ref": "#/components/schemas/Category"
+     }
+    },
+    "required": [
+     "value",
+     "label"
+    ],
+    "title": "CategoryOut",
+    "type": "object"
+   },
+   "ConsumeResult": {
+    "properties": {
+     "consumed": {
+      "items": {
+       "$ref": "#/components/schemas/ConsumedLine"
+      },
+      "title": "Consumed",
+      "type": "array"
+     },
+     "recipe_id": {
+      "format": "uuid",
+      "title": "Recipe Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "recipe_id",
+     "consumed"
+    ],
+    "title": "ConsumeResult",
+    "type": "object"
+   },
+   "ConsumedLine": {
+    "properties": {
+     "item_id": {
+      "format": "uuid",
+      "title": "Item Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "title": "Quantity",
+      "type": "number"
+     },
+     "remaining": {
+      "title": "Remaining",
+      "type": "number"
+     },
+     "unit": {
+      "$ref": "#/components/schemas/Unit"
+     }
+    },
+    "required": [
+     "item_id",
+     "name",
+     "quantity",
+     "unit",
+     "remaining"
+    ],
+    "title": "ConsumedLine",
+    "type": "object"
+   },
+   "FromRecipeResult": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ShoppingItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "recipe_id": {
+      "format": "uuid",
+      "title": "Recipe Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "recipe_id",
+     "items"
+    ],
+    "title": "FromRecipeResult",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "InventoryBatchCreate": {
+    "additionalProperties": false,
+    "description": "Corps de POST /api/v1/inventory/batch — produits confirmés après extraction photo.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/InventoryItemCreate"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "InventoryBatchCreate",
+    "type": "object"
+   },
+   "InventoryItem": {
+    "description": "Représentation renvoyée par l'API.",
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/Category"
+     },
+     "category_label": {
+      "readOnly": true,
+      "title": "Category Label",
+      "type": "string"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "days_until_expiry": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "readOnly": true,
+      "title": "Days Until Expiry"
+     },
+     "expiry_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expiry Date"
+     },
+     "expiry_is_estimated": {
+      "title": "Expiry Is Estimated",
+      "type": "boolean"
+     },
+     "expiry_status": {
+      "enum": [
+       "expired",
+       "expiring_soon",
+       "ok",
+       "unknown"
+      ],
+      "readOnly": true,
+      "title": "Expiry Status",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "title": "Quantity",
+      "type": "number"
+     },
+     "source": {
+      "$ref": "#/components/schemas/ItemSource"
+     },
+     "unit": {
+      "$ref": "#/components/schemas/Unit"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "category",
+     "quantity",
+     "unit",
+     "expiry_date",
+     "expiry_is_estimated",
+     "source",
+     "created_at",
+     "updated_at",
+     "category_label",
+     "days_until_expiry",
+     "expiry_status"
+    ],
+    "title": "InventoryItem",
+    "type": "object"
+   },
+   "InventoryItemCreate": {
+    "additionalProperties": false,
+    "description": "Corps de POST /api/v1/inventory (et éléments de /batch).",
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/Category",
+      "default": "autre",
+      "description": "Valeur de GET /api/v1/categories ; le libellé (« Produits laitiers ») est aussi accepté",
+      "examples": [
+       "produits_laitiers"
+      ]
+     },
+     "expiry_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expiry Date"
+     },
+     "expiry_is_estimated": {
+      "default": false,
+      "title": "Expiry Is Estimated",
+      "type": "boolean"
+     },
+     "name": {
+      "examples": [
+       "Lait 2 %"
+      ],
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "examples": [
+       1
+      ],
+      "title": "Quantity"
+     },
+     "source": {
+      "$ref": "#/components/schemas/ItemSource",
+      "default": "manual"
+     },
+     "unit": {
+      "$ref": "#/components/schemas/Unit",
+      "description": "g, kg, ml, cl, l, unit… converti en g / ml / unit",
+      "examples": [
+       "l"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "quantity",
+     "unit"
+    ],
+    "title": "InventoryItemCreate",
+    "type": "object"
+   },
+   "InventoryItemUpdate": {
+    "additionalProperties": false,
+    "description": "Corps de PATCH /api/v1/inventory/{id} — seuls les champs envoyés sont modifiés.",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Category"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "expiry_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expiry Date"
+     },
+     "expiry_is_estimated": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expiry Is Estimated"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Unit"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "InventoryItemUpdate",
+    "type": "object"
+   },
+   "ItemSource": {
+    "enum": [
+     "manual",
+     "photo"
+    ],
+    "title": "ItemSource",
+    "type": "string"
+   },
+   "LoginRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginRequest",
+    "type": "object"
+   },
+   "Profile": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "dietary_preferences": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Dietary Preferences",
+      "type": "array"
+     },
+     "display_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "excluded_ingredients": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Excluded Ingredients",
+      "type": "array"
+     },
+     "household_size": {
+      "title": "Household Size",
+      "type": "integer"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "max_prep_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Prep Minutes"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "display_name",
+     "dietary_preferences",
+     "excluded_ingredients",
+     "max_prep_minutes",
+     "household_size",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "Profile",
+    "type": "object"
+   },
+   "ProfileUpdate": {
+    "additionalProperties": false,
+    "properties": {
+     "dietary_preferences": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 40,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dietary Preferences"
+     },
+     "display_name": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "excluded_ingredients": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 40,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 50,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Excluded Ingredients"
+     },
+     "household_size": {
+      "anyOf": [
+       {
+        "maximum": 20.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Household Size"
+     },
+     "max_prep_minutes": {
+      "anyOf": [
+       {
+        "maximum": 600.0,
+        "minimum": 5.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Prep Minutes"
+     }
+    },
+    "title": "ProfileUpdate",
+    "type": "object"
+   },
+   "PurchaseRequest": {
+    "additionalProperties": false,
+    "description": "Ranger un article acheté dans l'inventaire. Tout est optionnel : par défaut,\nla quantité et l'unité de la liste. Obligatoire si l'article n'a pas de quantité.",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Valeur ou libellé de GET /api/v1/categories",
+      "title": "Category"
+     },
+     "expiry_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expiry Date"
+     },
+     "expiry_is_estimated": {
+      "default": false,
+      "title": "Expiry Is Estimated",
+      "type": "boolean"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Unit"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "PurchaseRequest",
+    "type": "object"
+   },
+   "Recipe": {
+    "properties": {
+     "can_consume": {
+      "title": "Can Consume",
+      "type": "boolean"
+     },
+     "consumed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consumed At"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "ingredients": {
+      "items": {
+       "$ref": "#/components/schemas/RecipeIngredient"
+      },
+      "title": "Ingredients",
+      "type": "array"
+     },
+     "instructions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Instructions",
+      "type": "array"
+     },
+     "missing_count": {
+      "title": "Missing Count",
+      "type": "integer"
+     },
+     "prep_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prep Minutes"
+     },
+     "servings": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Servings"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RecipeStatus"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "servings",
+     "prep_minutes",
+     "instructions",
+     "status",
+     "created_at",
+     "consumed_at",
+     "ingredients",
+     "missing_count",
+     "can_consume"
+    ],
+    "title": "Recipe",
+    "type": "object"
+   },
+   "RecipeCreate": {
+    "additionalProperties": false,
+    "description": "Corps de POST /api/v1/recipes — une recette déjà validée par le service de génération.",
+    "properties": {
+     "ingredients": {
+      "items": {
+       "$ref": "#/components/schemas/RecipeIngredientIn"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Ingredients",
+      "type": "array"
+     },
+     "instructions": {
+      "items": {
+       "maxLength": 1000,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Instructions",
+      "type": "array"
+     },
+     "llm_payload": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Sortie brute du LLM, conservée pour la traçabilité (max. 64 Ko)",
+      "title": "Llm Payload"
+     },
+     "prep_minutes": {
+      "anyOf": [
+       {
+        "maximum": 1440.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prep Minutes"
+     },
+     "servings": {
+      "anyOf": [
+       {
+        "maximum": 50.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Servings"
+     },
+     "title": {
+      "examples": [
+       "Omelette aux épinards"
+      ],
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "instructions",
+     "ingredients"
+    ],
+    "title": "RecipeCreate",
+    "type": "object"
+   },
+   "RecipeIngredient": {
+    "properties": {
+     "available_quantity": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available Quantity"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "inventory_item_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Inventory Item Id"
+     },
+     "is_missing": {
+      "title": "Is Missing",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "position": {
+      "title": "Position",
+      "type": "integer"
+     },
+     "quantity": {
+      "title": "Quantity",
+      "type": "number"
+     },
+     "unit": {
+      "$ref": "#/components/schemas/Unit"
+     }
+    },
+    "required": [
+     "id",
+     "position",
+     "name",
+     "quantity",
+     "unit",
+     "inventory_item_id",
+     "is_missing",
+     "available_quantity"
+    ],
+    "title": "RecipeIngredient",
+    "type": "object"
+   },
+   "RecipeIngredientIn": {
+    "additionalProperties": false,
+    "description": "Un ingrédient. inventory_item_id = lot du stock utilisé ; null = ingrédient manquant.",
+    "properties": {
+     "inventory_item_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Inventory Item Id"
+     },
+     "name": {
+      "examples": [
+       "Lait 2 %"
+      ],
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "examples": [
+       250
+      ],
+      "title": "Quantity"
+     },
+     "unit": {
+      "$ref": "#/components/schemas/Unit",
+      "examples": [
+       "ml"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "quantity",
+     "unit"
+    ],
+    "title": "RecipeIngredientIn",
+    "type": "object"
+   },
+   "RecipeStatus": {
+    "enum": [
+     "proposed",
+     "consumed",
+     "discarded"
+    ],
+    "title": "RecipeStatus",
+    "type": "string"
+   },
+   "RecipeSummary": {
+    "properties": {
+     "consumed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consumed At"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "ingredient_count": {
+      "title": "Ingredient Count",
+      "type": "integer"
+     },
+     "missing_count": {
+      "title": "Missing Count",
+      "type": "integer"
+     },
+     "prep_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prep Minutes"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RecipeStatus"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "status",
+     "prep_minutes",
+     "created_at",
+     "consumed_at",
+     "ingredient_count",
+     "missing_count"
+    ],
+    "title": "RecipeSummary",
+    "type": "object"
+   },
+   "RefreshRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "refresh_token": {
+      "minLength": 1,
+      "title": "Refresh Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "refresh_token"
+    ],
+    "title": "RefreshRequest",
+    "type": "object"
+   },
+   "ShoppingItem": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "is_checked": {
+      "title": "Is Checked",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "recipe_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recipe Id"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Unit"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "quantity",
+     "unit",
+     "recipe_id",
+     "is_checked",
+     "created_at"
+    ],
+    "title": "ShoppingItem",
+    "type": "object"
+   },
+   "ShoppingItemCreate": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "examples": [
+       "Lait 2 %"
+      ],
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       1
+      ],
+      "title": "Quantity"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Unit"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "l"
+      ]
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ShoppingItemCreate",
+    "type": "object"
+   },
+   "ShoppingItemUpdate": {
+    "additionalProperties": false,
+    "description": "PATCH : seuls les champs envoyés changent. Cocher = is_checked: true.",
+    "properties": {
+     "is_checked": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Checked"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Unit"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "ShoppingItemUpdate",
+    "type": "object"
+   },
+   "SignUpRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "display_name": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "SignUpRequest",
+    "type": "object"
+   },
+   "SignUpResponse": {
+    "properties": {
+     "email_confirmation_required": {
+      "title": "Email Confirmation Required",
+      "type": "boolean"
+     },
+     "session": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AuthSession"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "user": {
+      "$ref": "#/components/schemas/AuthUser"
+     }
+    },
+    "required": [
+     "user",
+     "session",
+     "email_confirmation_required"
+    ],
+    "title": "SignUpResponse",
+    "type": "object"
+   },
+   "Unit": {
+    "enum": [
+     "g",
+     "ml",
+     "unit"
+    ],
+    "title": "Unit",
+    "type": "string"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "HTTPBearer": {
+    "scheme": "bearer",
+    "type": "http"
+   }
+  }
+ },
+ "info": {
+  "title": "FridgeWise API",
+  "version": "0.4.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/v1/auth/login": {
+   "post": {
+    "operationId": "login_api_v1_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthSession"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Login",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/logout": {
+   "post": {
+    "description": "Révoque le refresh_token. Le jeton d'accès expire de lui-même (60 min par défaut).",
+    "operationId": "logout_api_v1_auth_logout_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefreshRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Logout",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/me": {
+   "get": {
+    "operationId": "me_api_v1_auth_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthUser"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Me",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/refresh": {
+   "post": {
+    "description": "Échange un refresh_token contre une nouvelle session. L'ancien devient inutilisable.",
+    "operationId": "refresh_api_v1_auth_refresh_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefreshRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthSession"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Refresh",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/signup": {
+   "post": {
+    "operationId": "signup_api_v1_auth_signup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignUpRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignUpResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Signup",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/categories": {
+   "get": {
+    "description": "Pour les menus déroulants du frontend et le prompt d'extraction (sans authentification).",
+    "operationId": "list_categories_api_v1_categories_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CategoryOut"
+         },
+         "title": "Response List Categories Api V1 Categories Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Categories",
+    "tags": [
+     "categories"
+    ]
+   }
+  },
+  "/api/v1/inventory": {
+   "get": {
+    "description": "Inventaire de l'utilisateur, trié par date de péremption (sans date en dernier).",
+    "operationId": "list_items_api_v1_inventory_get",
+    "parameters": [
+     {
+      "description": "Ne garder que les aliments qui périment d'ici N jours (périmés inclus)",
+      "in": "query",
+      "name": "expiring_within_days",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 365,
+         "minimum": 0,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Ne garder que les aliments qui périment d'ici N jours (périmés inclus)",
+       "title": "Expiring Within Days"
+      }
+     },
+     {
+      "description": "Valeur ou libellé de catégorie",
+      "in": "query",
+      "name": "category",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 60,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Valeur ou libellé de catégorie",
+       "title": "Category"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/InventoryItem"
+         },
+         "title": "Response List Items Api V1 Inventory Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Items",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "post": {
+    "operationId": "create_item_api_v1_inventory_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InventoryItemCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InventoryItem"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Item",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/v1/inventory/batch": {
+   "post": {
+    "description": "Ajout groupé (une seule requête SQL, tout ou rien) — utilisé après confirmation\ndes produits extraits d'une photo.",
+    "operationId": "create_items_api_v1_inventory_batch_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InventoryBatchCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/InventoryItem"
+         },
+         "title": "Response Create Items Api V1 Inventory Batch Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Items",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/v1/inventory/{item_id}": {
+   "delete": {
+    "operationId": "delete_item_api_v1_inventory__item_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Item",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "get": {
+    "operationId": "get_item_api_v1_inventory__item_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InventoryItem"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Item",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "patch": {
+    "operationId": "update_item_api_v1_inventory__item_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InventoryItemUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InventoryItem"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Item",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/v1/profile": {
+   "get": {
+    "operationId": "get_profile_api_v1_profile_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Profile"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Profile",
+    "tags": [
+     "profile"
+    ]
+   },
+   "patch": {
+    "operationId": "update_profile_api_v1_profile_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Profile"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Profile",
+    "tags": [
+     "profile"
+    ]
+   }
+  },
+  "/api/v1/recipes": {
+   "get": {
+    "description": "Recettes de l'utilisateur, les plus récentes d'abord.",
+    "operationId": "list_recipes_api_v1_recipes_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/RecipeStatus"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RecipeSummary"
+         },
+         "title": "Response List Recipes Api V1 Recipes Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Recipes",
+    "tags": [
+     "recipes"
+    ]
+   },
+   "post": {
+    "description": "Enregistre une recette proposée par le service de génération.\n\nLe backend vérifie, dans une seule transaction, avant d'écrire quoi que ce soit :\nlots appartenant à l'utilisateur, même unité que le stock, stock suffisant,\naucun ingrédient exclu par le profil. Sinon : 422 `invalid_recipe`, avec la\nliste des problèmes dans `details`.",
+    "operationId": "create_recipe_api_v1_recipes_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecipeCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recipe"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Recipe",
+    "tags": [
+     "recipes"
+    ]
+   }
+  },
+  "/api/v1/recipes/{recipe_id}": {
+   "get": {
+    "description": "Détail d'une recette, avec le stock actuel de chaque ingrédient et `can_consume`.",
+    "operationId": "get_recipe_api_v1_recipes__recipe_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "recipe_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Recipe Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recipe"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Recipe",
+    "tags": [
+     "recipes"
+    ]
+   }
+  },
+  "/api/v1/recipes/{recipe_id}/consume": {
+   "post": {
+    "description": "Confirme la préparation : tout est décrémenté, ou rien (409 / 422 sinon).",
+    "operationId": "consume_recipe_api_v1_recipes__recipe_id__consume_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "recipe_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Recipe Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsumeResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Consume Recipe",
+    "tags": [
+     "stock"
+    ]
+   }
+  },
+  "/api/v1/recipes/{recipe_id}/discard": {
+   "post": {
+    "description": "L'utilisateur refuse la proposition. Le stock n'est pas touché.",
+    "operationId": "discard_recipe_api_v1_recipes__recipe_id__discard_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "recipe_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Recipe Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recipe"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Discard Recipe",
+    "tags": [
+     "recipes"
+    ]
+   }
+  },
+  "/api/v1/shopping-list": {
+   "get": {
+    "description": "Articles à acheter d'abord, puis les articles cochés.",
+    "operationId": "list_items_api_v1_shopping_list_get",
+    "parameters": [
+     {
+      "description": "false = seulement ce qu'il reste à acheter",
+      "in": "query",
+      "name": "include_checked",
+      "required": false,
+      "schema": {
+       "default": true,
+       "description": "false = seulement ce qu'il reste à acheter",
+       "title": "Include Checked",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ShoppingItem"
+         },
+         "title": "Response List Items Api V1 Shopping List Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Items",
+    "tags": [
+     "shopping-list"
+    ]
+   },
+   "post": {
+    "description": "Ajout manuel. Si le même article (même nom, même unité) est déjà à acheter,\nsa quantité augmente au lieu de créer un doublon.",
+    "operationId": "add_item_api_v1_shopping_list_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShoppingItemCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShoppingItem"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Item",
+    "tags": [
+     "shopping-list"
+    ]
+   }
+  },
+  "/api/v1/shopping-list/checked": {
+   "delete": {
+    "description": "Supprime tous les articles cochés.",
+    "operationId": "clear_checked_api_v1_shopping_list_checked_delete",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Clear Checked",
+    "tags": [
+     "shopping-list"
+    ]
+   }
+  },
+  "/api/v1/shopping-list/from-recipe/{recipe_id}": {
+   "post": {
+    "description": "Ajoute ce qui manque pour préparer la recette, calculé avec le stock actuel :\ningrédients absents + manque des ingrédients dont le stock est insuffisant.\nUne seule fois par recette (409 `already_added` ensuite).",
+    "operationId": "add_from_recipe_api_v1_shopping_list_from_recipe__recipe_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "recipe_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Recipe Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FromRecipeResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add From Recipe",
+    "tags": [
+     "shopping-list"
+    ]
+   }
+  },
+  "/api/v1/shopping-list/{item_id}": {
+   "delete": {
+    "operationId": "delete_item_api_v1_shopping_list__item_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Item",
+    "tags": [
+     "shopping-list"
+    ]
+   },
+   "patch": {
+    "description": "Cocher/décocher, renommer, changer la quantité. 409 si le résultat crée un doublon.",
+    "operationId": "update_item_api_v1_shopping_list__item_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShoppingItemUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShoppingItem"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Item",
+    "tags": [
+     "shopping-list"
+    ]
+   }
+  },
+  "/api/v1/shopping-list/{item_id}/purchase": {
+   "post": {
+    "description": "Article acheté : il devient un aliment de l'inventaire et quitte la liste.\nLe corps est optionnel (quantité réelle, date de péremption, catégorie).",
+    "operationId": "purchase_item_api_v1_shopping_list__item_id__purchase_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/PurchaseRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InventoryItem"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Purchase Item",
+    "tags": [
+     "shopping-list"
+    ]
+   }
+  },
+  "/health": {
+   "get": {
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Health Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health",
+    "tags": [
+     "meta"
+    ]
+   }
+  }
+ }
+}
