@@ -16,11 +16,14 @@ from typing import Any
 from uuid import UUID
 
 _WORD = re.compile(r"[a-z0-9]+")
+# NFKD ne décompose pas les ligatures : sans ceci, « bœuf » donnerait les mots {"b", "uf"}
+_LIGATURES = str.maketrans({"œ": "oe", "æ": "ae"})
 
 
 def _words(text: str) -> set[str]:
-    """Mots normalisés : minuscules, sans accents, pluriel simple retiré (arachides -> arachide)."""
-    plain = unicodedata.normalize("NFKD", text.lower())
+    """Mots normalisés : minuscules, ligatures dépliées (œ -> oe), sans accents,
+    pluriel simple retiré (arachides -> arachide)."""
+    plain = unicodedata.normalize("NFKD", text.lower().translate(_LIGATURES))
     plain = "".join(c for c in plain if not unicodedata.combining(c))
     words = set()
     for w in _WORD.findall(plain):
