@@ -155,23 +155,23 @@ Le module **n'écrit rien** dans la liste et ne recalcule pas les manquants : il
 Le membre 4 ne modifie aucun fichier existant. Pour intégrer le module :
 
 - [ ] Ajouter `LLM_PROVIDER=fake` dans `backend/.env.example` (avec le commentaire de la section ci-dessus).
-- [ ] Mentionner `LLM_PROVIDER` et le format de sortie de ce module dans `docs/api-contracts.md`
+- [x] Mentionner `LLM_PROVIDER` et le format de sortie de ce module dans `docs/api-contracts.md`
       (section 7 : remplacer la proposition `/recipes/generate` par un lien vers ce document).
-- [ ] Ajouter `httpx2` dans `backend/requirements-dev.txt` : avec une installation neuve
+- [x] Ajouter `httpx2` dans `backend/requirements-dev.txt` : avec une installation neuve
       (Starlette ≥ 1.10), `fastapi.testclient` refuse de s'importer sans lui, et **aucun** test
       ne démarre (`ImportError while loading conftest`).
-- [ ] Tests d'intégration jamais ignorés sans base : le `pytestmark = pytest.mark.skipif(...)`
+- [x] Tests d'intégration jamais ignorés sans base : le `pytestmark = pytest.mark.skipif(...)`
       de `tests/integration/conftest.py` n'a aucun effet, pytest n'applique pas un `pytestmark`
       défini dans un `conftest.py`. Sans `FRIDGEWISE_TEST_ADMIN_URL`, `pytest -q` donne
       1 échec + 11 erreurs depuis la PR #3 (`AttributeError: 'NoneType' object has no attribute 'encode'`).
       Correctif possible : `if not ADMIN_URL: pytest.skip(...)` au début de la fixture `database`.
-- [ ] `test_api_role_has_no_direct_table_access` n'utilise aucune fixture : il suppose que la base
+- [x] `test_api_role_has_no_direct_table_access` n'utilise aucune fixture : il suppose que la base
       de test a déjà été créée par un autre test (dépend de l'ordre d'exécution). Lui ajouter la
       fixture `database`.
 
 Remarques issues de la relecture de la PR #3 (`feature/recipes`) :
 
-- [ ] `find_excluded_ingredients` ne reconnaît pas la ligature « œ » : `_words("bœuf")` donne
+- [x] `find_excluded_ingredients` ne reconnaît pas la ligature « œ » : `_words("bœuf")` donne
       `{"b", "uf"}`. Exclure « bœuf » laisse passer « Boeuf haché », et inversement ; idem
       « œufs » / « oeufs ». Correctif possible : remplacer `œ`→`oe` et `æ`→`ae` avant la
       normalisation NFKD. (Le membre 4 le contourne de son côté avant d'appeler la fonction.)
@@ -183,7 +183,7 @@ Remarques issues de la relecture de la PR #3 (`feature/recipes`) :
       ni `justification`, ni le type de repas : seulement dans `llm_payload`, que l'API ne renvoie
       pas. À exposer si le frontend doit les afficher.
 - [ ] Pas de test unitaire des routes `/recipes` : `tests/conftest.py` ne remplace pas `get_recipe_repo`.
-- [ ] `docs/api-contracts.md` : le code `invalid_recipe` manque dans le tableau des erreurs de la
+- [x] `docs/api-contracts.md` : le code `invalid_recipe` manque dans le tableau des erreurs de la
       section 0 (ainsi que `already_added` et `duplicate`, ajoutés avec la liste d'épicerie).
 
 Remarque issue de la PR #4 (liste d'épicerie) :
@@ -192,5 +192,6 @@ Remarque issue de la PR #4 (liste d'épicerie) :
       (le statut n'est que dans `llm_payload`). À décider : les ajouter quand même, ou les ignorer
       (ce qui demande de conserver le statut, voir la remarque sur `RecipeCreate`).
 
-*(Liste complétée au fil des étapes : inclusion du routeur dans `main.py`, déclencheur de
-`/suggestion` selon l'heure.)*
+- [x] Routeur `app/routers/generation.py` (`POST /recipes/generate`, `POST /recipes/target`)
+      inclus dans `main.py` ; tests : `tests/test_generation_api.py`.
+- [ ] `/suggestion` : déclencheur selon l'heure (correspondance heure → type de repas à décider).

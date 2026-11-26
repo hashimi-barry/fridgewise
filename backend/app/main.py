@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from app.config import get_settings
 from app.db import Database, create_pool
 from app.errors import register_error_handlers
-from app.routers import auth, categories, inventory, profile, recipes, shopping, stock
+from app.routers import auth, categories, generation, inventory, profile, recipes, shopping, stock
 
 logging.basicConfig(level=logging.INFO)
 
@@ -45,6 +45,7 @@ def create_app(database: Database | None = None) -> FastAPI:
     app.include_router(categories.router)
     app.include_router(inventory.router)
     app.include_router(recipes.router)
+    app.include_router(generation.router)
     app.include_router(stock.router)
     app.include_router(shopping.router)
 
