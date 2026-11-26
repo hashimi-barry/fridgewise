@@ -133,8 +133,10 @@ def test_consume_recipe(api, admin, new_user):
 
 # --- Défense en profondeur -----------------------------------------------------
 
-def test_api_role_has_no_direct_table_access():
-    """Même avec ses identifiants, le rôle de l'API ne lit rien sans passer par la RLS."""
+def test_api_role_has_no_direct_table_access(database):
+    """Même avec ses identifiants, le rôle de l'API ne lit rien sans passer par la RLS.
+
+    `database` : crée la base de test (le test ne dépend plus de l'ordre d'exécution)."""
     url = _url(dbname=TEST_DB, user="fridgewise_api", password=API_PASSWORD)
     with psycopg.connect(url) as conn:
         for table in ("public.inventory_items", "public.profiles", "public.recipes"):
