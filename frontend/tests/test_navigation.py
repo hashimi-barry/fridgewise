@@ -8,7 +8,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from fridgewise_ui.navigation import PAGES, private_pages, public_pages
-from tests.conftest import login_demo
+from tests.conftest import login_demo, shows
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 TIMEOUT = 15
@@ -69,7 +69,7 @@ def test_anonyme_atterrit_sur_connexion():
 def test_connecte_atterrit_sur_tableau_de_bord():
     at = _app(authenticated=True).run()
     assert not at.exception
-    assert at.title[0].value == "Tableau de bord"
+    assert shows(at, "Tableau de bord")
 
 
 @pytest.mark.parametrize("spec", private_pages(), ids=lambda s: s.file)
@@ -85,7 +85,7 @@ def test_chaque_ecran_prive_s_affiche_sans_erreur(spec):
     at = _app(authenticated=True).run()
     at.switch_page(f"views/{spec.file}").run()
     assert not at.exception
-    assert spec.title in _headings(at)
+    assert shows(at, spec.title)
 
 
 @pytest.mark.parametrize("spec", public_pages(), ids=lambda s: s.file)
@@ -93,4 +93,4 @@ def test_chaque_ecran_public_s_affiche_sans_erreur(spec):
     at = _app(authenticated=False).run()
     at.switch_page(f"views/{spec.file}").run()
     assert not at.exception
-    assert spec.title in _headings(at)
+    assert shows(at, spec.title)

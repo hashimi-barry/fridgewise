@@ -39,6 +39,17 @@ def store() -> MemoryStore:
     return MemoryStore(make_session())
 
 
+def plain(text: str) -> str:
+    """Texte tel que lu à l'écran : sans échappements Markdown ni caractères invisibles."""
+    return text.replace("\u2060", "").replace("\\", "")
+
+
+def shows(at, title: str) -> bool:
+    """L'écran affiché porte ce titre (titre, sous-titre ou sur-titre, sans casse)."""
+    texts = [e.value for e in (*at.title, *at.subheader, *at.caption)]
+    return title.lower() in (t.lower() for t in texts)
+
+
 def login_demo(at):
     """Connecte l'AppTest au compte de démo par le vrai formulaire (backend simulé)."""
     at.text_input(key="fw-login-email").input("demo@fridgewise.dev")
