@@ -1,0 +1,82 @@
+# Configuration Streamlit du frontend FridgeWise.
+# Aucun secret ici : l'URL du backend passera par une variable d'environnement (pièce 2).
+
+[server]
+# Taille maximale d'un fichier téléversé, en Mo. Les photos de reçus restent
+# bien en dessous ; le backend revalide type et taille de toute façon.
+maxUploadSize = 8
+# Sert frontend/static/ sous app/static/ (polices auto-hébergées).
+enableStaticServing = true
+
+[browser]
+# Pas de télémétrie d'usage envoyée par le navigateur.
+gatherUsageStats = false
+
+[client]
+# Masque le menu développeur et la barre d'outils en production.
+toolbarMode = "minimal"
+
+# --- Système de design (pièce 1b) -------------------------------------------
+# Contrastes vérifiés par tests/test_design.py (WCAG 2.2 AA : texte >= 4,5:1,
+# composants >= 3:1, texte blanc des boutons primaires >= 4,5:1).
+# Polices auto-hébergées (static/fonts, licence SIL OFL 1.1) : aucun appel à un
+# service tiers depuis le navigateur de l'utilisateur.
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/inter-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Fraunces"
+url = "app/static/fonts/fraunces-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[theme]
+font = "Inter, system-ui, sans-serif"
+headingFont = "Fraunces, Georgia, serif"
+headingFontWeights = [600, 600, 600]
+baseRadius = "0.75rem"
+buttonRadius = "full"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#2E6B4E"
+backgroundColor = "#FAFAF6"
+secondaryBackgroundColor = "#EFF2EC"
+textColor = "#17211C"
+borderColor = "#DCE2DA"
+linkColor = "#2E6B4E"
+redColor = "#B42318"
+orangeColor = "#B54708"
+greenColor = "#2E6B4E"
+grayColor = "#5B6660"
+redTextColor = "#B42318"
+orangeTextColor = "#B54708"
+greenTextColor = "#2E6B4E"
+grayTextColor = "#5B6660"
+
+[theme.light.sidebar]
+backgroundColor = "#F3F5F0"
+
+[theme.dark]
+# Primaire plus foncé que les liens : texte blanc des boutons lisible (5,0:1).
+primaryColor = "#2F7D57"
+backgroundColor = "#0E1411"
+secondaryBackgroundColor = "#17201B"
+textColor = "#E7ECE9"
+borderColor = "#26312B"
+linkColor = "#7CCBA2"
+redColor = "#F97066"
+orangeColor = "#F5A54A"
+greenColor = "#7CCBA2"
+grayColor = "#9AA6A0"
+redTextColor = "#F97066"
+orangeTextColor = "#F5A54A"
+greenTextColor = "#7CCBA2"
+grayTextColor = "#9AA6A0"
+
+[theme.dark.sidebar]
+backgroundColor = "#121915"
