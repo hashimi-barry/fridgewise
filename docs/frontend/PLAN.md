@@ -36,7 +36,7 @@ testée, puis démontrée avant de passer à la suivante.
 | 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 26 nov. ✅ |
 | 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 30 nov. |
 | 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 2 déc. |
-| 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | 3 déc. |
+| 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | épicerie ✅ 26 nov. ; plat ciblé 3 déc. |
 | 10 | Qualité et démo | Messages d'erreur, accessibilité, test utilisateurs, scénarios de démo | Tous | 6 déc. |
 
 Les dates sont une proposition : l'examen du 4 décembre réduit la semaine 4. Les bonus
@@ -177,6 +177,13 @@ dans `PATCH /profile`. Testé contre le vrai backend (modification puis restaura
   modale « J'ai préparé ce repas » récapitulant les décréments avant confirmation ; note de 1 à 5.
 - **Critères de sortie :** aucun décrément sans confirmation ; erreur 422 (sortie invalide après
   régénération) affichée comme message clair, jamais comme recette.
+
+### Pièce 9a — Liste d'épicerie ✅
+
+**Livré (26 nov.) :** ajout (le backend fusionne les doublons et convertit les unités),
+case « dans le panier », « Acheté » qui range l'article dans l'inventaire (catégorie,
+quantité, date facultative), retrait d'un article ou de tous les articles cochés, mention
+« pour une recette ». Testé contre le vrai backend (ajout, achat, nettoyage).
 
 ### Pièce 9 — Plat ciblé et liste d'épicerie
 
