@@ -2,9 +2,9 @@
 # Aucun secret ici : l'URL du backend passera par une variable d'environnement (pièce 2).
 
 [server]
-# Taille maximale d'un fichier téléversé, en Mo. Les photos de reçus restent
-# bien en dessous ; le backend revalide type et taille de toute façon.
-maxUploadSize = 8
+# Taille maximale d'un fichier téléversé, en Mo, alignée sur /ai/extract (5 Mo).
+# Le backend revalide type et taille de toute façon.
+maxUploadSize = 5
 # Sert frontend/static/ sous app/static/ (polices auto-hébergées).
 enableStaticServing = true
 

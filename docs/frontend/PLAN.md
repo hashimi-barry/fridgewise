@@ -32,7 +32,7 @@ testée, puis démontrée avant de passer à la suivante.
 | 2 | Contrats et client API | Modèles Pydantic, client httpx, erreurs, backend simulé | Membre 2 | 25 nov. ✅ |
 | 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 | 25 nov. ✅ |
 | 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. ✅ |
-| 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 27 nov. |
+| 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 26 nov. ✅ (extraction simulée) |
 | 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 26 nov. ✅ |
 | 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 30 nov. |
 | 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 2 déc. |
@@ -139,7 +139,18 @@ Testé contre le vrai backend (affichage du seed, ajout puis suppression par l'i
 - **Critères de sortie :** seuils de péremption testés aux bornes ; les unités proposées sont
   uniquement `g`, `ml`, `unite` ; toute écriture passe par l'API.
 
-### Pièce 5 — Ajout par photo et confirmation
+### Pièce 5 — Ajout par photo et confirmation ✅ (extraction simulée)
+
+**Livré (26 nov.) :** photo (caméra) ou import, contrôle de l'image par son contenu,
+étapes affichées pendant l'analyse, écran de confirmation modifiable (`st.data_editor`) :
+produits à vérifier en tête avec la raison (« quantité », « incertain »), ajout et
+suppression de lignes, revalidation avant `POST /inventory/batch` (vraie route, testée
+contre le backend). Sans la route `/ai/extract`, l'écran affiche un message clair et
+renvoie vers la saisie manuelle. **À brancher :** la route du membre 3 (aucun changement
+d'écran prévu si elle respecte la section 7 du contrat).
+
+**Plan initial :**
+
 
 - **Livré :** caméra ou import (JPEG, PNG, WebP, 8 Mo max), indicateur d'étapes pendant
   l'extraction, écran de confirmation `st.data_editor` (lignes incertaines en premier, compteur
