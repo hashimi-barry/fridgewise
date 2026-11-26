@@ -14,6 +14,7 @@ inséré autour de ``@``, ``.`` et ``:`` casse cette détection sans changer l'a
 from __future__ import annotations
 
 import re
+import unicodedata
 
 _SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~:@$&])")
 _LINK_BREAKERS = {"@", ".", ":"}
@@ -30,3 +31,9 @@ def escape_md(text: object) -> str:
         return "\\" + char
 
     return _SPECIAL.sub(replace, str(text)).replace("\n", " ")
+
+
+def strip_accents(text: str) -> str:
+    """« Épinards » → « Epinards » (recherche insensible aux accents)."""
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")

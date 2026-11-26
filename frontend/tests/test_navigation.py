@@ -8,8 +8,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from fridgewise_ui.navigation import PAGES, private_pages, public_pages
-from fridgewise_ui.state import AUTH
-from tests.conftest import make_session
+from tests.conftest import login_demo
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 TIMEOUT = 15
@@ -20,11 +19,15 @@ def _headings(at: AppTest) -> list[str]:
     return [t.value for t in at.title] + [s.value for s in at.subheader]
 
 
+@pytest.fixture(autouse=True)
+def _mock_backend(monkeypatch):
+    monkeypatch.setenv("FRIDGEWISE_API_MODE", "mock")
+
+
 def _app(authenticated: bool) -> AppTest:
-    at = AppTest.from_file(APP, default_timeout=TIMEOUT)
-    if authenticated:
-        at.session_state[AUTH] = make_session()
-    return at
+    """AppTest lancé ; connecté au compte de démo du backend simulé si demandé."""
+    at = AppTest.from_file(APP, default_timeout=TIMEOUT).run()
+    return login_demo(at) if authenticated else at
 
 
 # --- Registre -----------------------------------------------------------------

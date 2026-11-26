@@ -25,6 +25,7 @@ PENDING_EXTRACTION = "pending_extraction"  # produits extraits en attente de con
 CURRENT_RECIPE = "current_recipe"  # recette ouverte dans la vue Recette
 FLASH = "flash"  # (niveau, message) affiché une fois à l'écran suivant
 FORM_ERRORS = "form_errors"  # messages d'erreur du dernier formulaire envoyé
+OPEN_DIALOG = "open_dialog"  # (type, id) de la fenêtre ouverte, ou None
 # Backend simulé (mode mock) : une instance par session de navigateur. Volontairement
 # hors de _DEFAULTS pour que la déconnexion ne perde pas les données de démonstration.
 MOCK_BACKEND = "mock_backend"
@@ -36,6 +37,7 @@ _DEFAULTS: dict[str, Any] = {
     CURRENT_RECIPE: None,
     FLASH: None,
     FORM_ERRORS: (),
+    OPEN_DIALOG: None,
 }
 
 
@@ -87,3 +89,12 @@ def pop_flash(state: MutableMapping[str, Any] | None = None) -> tuple[FlashLevel
     value = store.get(FLASH)
     store[FLASH] = None
     return value if isinstance(value, tuple) and len(value) == 2 else None
+
+
+def open_dialog(kind: str, target: str | None = None) -> None:
+    """Mémorise la fenêtre à afficher (elle reste ouverte jusqu'à fermeture explicite)."""
+    st.session_state[OPEN_DIALOG] = (kind, target)
+
+
+def close_dialog() -> None:
+    st.session_state[OPEN_DIALOG] = None

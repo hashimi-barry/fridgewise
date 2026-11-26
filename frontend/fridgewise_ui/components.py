@@ -80,14 +80,16 @@ def food_card(
     expiry_is_estimated: bool = False,
     category: str | None = None,
     location: str | None = None,
-) -> None:
+):
     """Carte d'un aliment. Les noms de paramètres suivent le contrat du backend.
 
     ``uid`` identifie la carte de façon unique sur la page (id de l'aliment).
+    Renvoie le conteneur de la carte pour y ajouter des actions (``with carte:``).
     """
     style = expiry_style(expiry_status)
     status_key = expiry_status if expiry_status in {"expired", "expiring_soon", "ok"} else "unknown"
-    with st.container(border=True, key=f"fw-card-{status_key}-{_safe_key(uid)}", gap="xsmall"):
+    card = st.container(border=True, key=f"fw-card-{status_key}-{_safe_key(uid)}", gap="xsmall")
+    with card:
         top = st.container(horizontal=True, vertical_alignment="center", gap="small")
         top.markdown(f"**{escape_md(name)}**")
         top.space("stretch")
@@ -104,6 +106,7 @@ def food_card(
             details.append(escape_md(category))
         details.append(f":material/event: {expiry_detail(days_until_expiry, expiry_is_estimated)}")
         st.caption("  ·  ".join(details))
+    return card
 
 
 def stat_tile(label: str, value: str | int, *, icon: str, help: str | None = None) -> None:

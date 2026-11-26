@@ -31,7 +31,7 @@ testée, puis démontrée avant de passer à la suivante.
 | 1b | Système de design | Thème clair/sombre, polices, composants, animations, mode démo | — | 24 nov. ✅ |
 | 2 | Contrats et client API | Modèles Pydantic, client httpx, erreurs, backend simulé | Membre 2 | 25 nov. ✅ |
 | 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 | 25 nov. ✅ |
-| 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. |
+| 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. ✅ |
 | 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 27 nov. |
 | 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 28 nov. |
 | 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 30 nov. |
@@ -117,7 +117,20 @@ mauvais mot de passe, inscription).
   identifiants → message clair sans divulguer si le compte existe ; mot de passe jamais conservé
   en session.
 
-### Pièce 4 — Inventaire
+### Pièce 4 — Inventaire ✅
+
+**Livré (25 nov.) :** liste triée par le backend, compteurs (en stock, bientôt périmés,
+expirés), recherche insensible aux accents, filtres par statut et par catégorie (catégories
+de `GET /categories`, mises en cache car identiques pour tous), cartes avec badge et date
+« estimée », et quatre fenêtres : ajouter, modifier (seuls les champs changés partent dans le
+`PATCH`, la quantité toujours avec son unité), « J'en ai utilisé » (un quart, la moitié,
+tout ; « tout » supprime le lot), supprimer avec confirmation. Fenêtres mémorisées dans la
+session et fermées explicitement (validation, annulation, croix) : robustes et testables.
+Testé contre le vrai backend (affichage du seed, ajout puis suppression par l'interface).
+**Reste ouvert :** filtre par emplacement, en attente du champ `location` côté backend.
+
+**Plan initial :**
+
 
 - **Livré :** onglets frigo / congélateur / garde-manger, tri par date de péremption, recherche,
   badges *Expiré / Urgent / Bientôt / OK* (icône + texte + couleur, jamais la couleur seule),
