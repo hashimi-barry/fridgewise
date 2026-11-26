@@ -33,7 +33,7 @@ testée, puis démontrée avant de passer à la suivante.
 | 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 | 25 nov. ✅ |
 | 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. ✅ |
 | 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 27 nov. |
-| 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 28 nov. |
+| 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 26 nov. ✅ |
 | 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 30 nov. |
 | 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 2 déc. |
 | 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | 3 déc. |
@@ -149,7 +149,14 @@ Testé contre le vrai backend (affichage du seed, ajout puis suppression par l'i
   revalidées par Pydantic avant envoi ; une erreur 422 ou 502 conserve la photo et propose de
   réessayer.
 
-### Pièce 6 — Profil
+### Pièce 6 — Profil ✅
+
+**Livré (26 nov.) :** prénom, taille du foyer, régimes et ingrédients à éviter (suggestions
+plus saisie libre), temps maximal ou « pas de limite » ; seuls les champs modifiés partent
+dans `PATCH /profile`. Testé contre le vrai backend (modification puis restauration).
+
+**Plan initial :**
+
 
 - **Livré :** restrictions et préférences (listes), temps maximal de préparation, sauvegarde via
   `PUT /api/v1/profile`.
