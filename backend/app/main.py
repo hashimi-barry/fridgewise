@@ -16,7 +16,16 @@ from fastapi import FastAPI
 from app.config import get_settings
 from app.db import Database, create_pool
 from app.errors import register_error_handlers
-from app.routers import auth, categories, inventory, profile, recipes, shopping, stock
+from app.routers import (
+    ai,
+    auth,
+    categories,
+    inventory,
+    profile,
+    recipes,
+    shopping,
+    stock,
+)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -47,6 +56,7 @@ def create_app(database: Database | None = None) -> FastAPI:
     app.include_router(recipes.router)
     app.include_router(stock.router)
     app.include_router(shopping.router)
+    app.include_router(ai.router)
 
     @app.get("/health", tags=["meta"])
     def health() -> dict[str, str]:
