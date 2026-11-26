@@ -34,7 +34,7 @@ testée, puis démontrée avant de passer à la suivante.
 | 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. ✅ |
 | 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 26 nov. ✅ (extraction simulée) |
 | 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 26 nov. ✅ |
-| 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 30 nov. |
+| 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 26 nov. ✅ (sans IA) |
 | 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 2 déc. |
 | 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | épicerie ✅ 26 nov. ; plat ciblé 3 déc. |
 | 10 | Qualité et démo | Messages d'erreur, accessibilité, test utilisateurs, scénarios de démo | Tous | 6 déc. |
@@ -173,7 +173,16 @@ dans `PATCH /profile`. Testé contre le vrai backend (modification puis restaura
   `PUT /api/v1/profile`.
 - **Critères de sortie :** chargement et sauvegarde testés ; valeurs invalides refusées avant envoi.
 
-### Pièce 7 — Tableau de bord
+### Pièce 7 — Tableau de bord ✅ (partie sans IA)
+
+**Livré (26 nov.) :** salutation et moment de repas selon l'heure du navigateur, carte
+« Idée de … » (annonce la suggestion et cite les aliments qui expirent), compteurs dont
+« à acheter », jusqu'à 5 aliments à consommer en priorité, raccourcis, accueil d'un
+inventaire vide. **À brancher :** la suggestion du membre 4 dans la carte « Idée de … »
+quand sa route de génération sera exposée.
+
+**Plan initial :**
+
 
 - **Livré :** suggestion du moment (type de repas déterminé par le backend) dans un fragment isolé
   avec repli « Suggestion indisponible, réessayer » ; 5 aliments à consommer en priorité ; accès
