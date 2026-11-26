@@ -21,6 +21,7 @@ from fridgewise_ui.design.tokens import (
     format_quantity,
 )
 from fridgewise_ui.navigation import get_spec
+from fridgewise_ui.text import escape_md
 
 _KEY_SAFE = re.compile(r"[^a-zA-Z0-9_-]")
 
@@ -88,7 +89,7 @@ def food_card(
     status_key = expiry_status if expiry_status in {"expired", "expiring_soon", "ok"} else "unknown"
     with st.container(border=True, key=f"fw-card-{status_key}-{_safe_key(uid)}", gap="xsmall"):
         top = st.container(horizontal=True, vertical_alignment="center", gap="small")
-        top.markdown(f"**{name}**")
+        top.markdown(f"**{escape_md(name)}**")
         top.space("stretch")
         with top:
             st.badge(style.label, icon=style.icon, color=style.color)
@@ -100,7 +101,7 @@ def food_card(
             label, icon = LOCATIONS[location]
             details.append(f"{icon} {label}")
         if category:
-            details.append(category)
+            details.append(escape_md(category))
         details.append(f":material/event: {expiry_detail(days_until_expiry, expiry_is_estimated)}")
         st.caption("  ·  ".join(details))
 
@@ -163,8 +164,62 @@ def connection_status() -> None:
 
 def show_api_error(error) -> None:
     """Affiche une ``ApiError`` : message du backend, puis le détail par champ."""
-    st.error(error.message, icon=":material/error:")
+    st.error(escape_md(error.message), icon=":material/error:")
     for detail in error.details[:5]:
-        st.caption(f"• {detail.message}")
+        st.caption(f"• {escape_md(detail.message)}")
     if error.retryable:
         st.caption("Vous pouvez réessayer dans un instant.")
+
+
+def handle_api_error(error) -> None:
+    """Point unique de traitement des erreurs d'API dans les vues.
+
+    Session expirée ou invalide : on vide la session et on relance le routage,
+    qui renvoie à la connexion avec un message. Sinon : affichage de l'erreur.
+    """
+    if error.requires_login:
+        from fridgewise_ui.state import clear_session, set_flash
+
+        clear_session()
+        set_flash("warning", "Votre session a expiré. Reconnectez-vous pour continuer.")
+        st.rerun()
+    show_api_error(error)
+
+
+_FLASH_ICONS = {
+    "success": ":material/check_circle:",
+    "warning": ":material/warning:",
+    "info": ":material/info:",
+}
+
+
+def show_flash() -> None:
+    """Affiche (une seule fois) le message laissé par l'écran précédent."""
+    from fridgewise_ui.state import pop_flash
+
+    flash = pop_flash()
+    if flash is None:
+        return
+    level, message = flash
+    display = {"success": st.success, "warning": st.warning}.get(level, st.info)
+    display(escape_md(message), icon=_FLASH_ICONS.get(level, _FLASH_ICONS["info"]))
+
+
+def auth_hero(title: str, subtitle: str) -> None:
+    """Bandeau animé des écrans de connexion et d'inscription."""
+    from fridgewise_ui.design.theme import LOGO_MARK_PATH
+
+    with st.container(key="fw-hero", gap="small"):
+        with st.container(key="fw-hero-mark", width=64):
+            st.image(str(LOGO_MARK_PATH), width=64)
+        st.title(title)
+        st.markdown(f":gray[{subtitle}]")
+
+
+def user_badge() -> None:
+    """Compte connecté, en bas de la barre latérale."""
+    from fridgewise_ui.state import get_auth
+
+    auth = get_auth()
+    if auth is not None and auth.user.email:
+        st.caption(f":material/account_circle: {escape_md(auth.user.email)}")

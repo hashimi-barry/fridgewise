@@ -23,6 +23,8 @@ from fridgewise_ui.contracts.auth import AuthSession
 AUTH = "auth"  # AuthSession | None
 PENDING_EXTRACTION = "pending_extraction"  # produits extraits en attente de confirmation
 CURRENT_RECIPE = "current_recipe"  # recette ouverte dans la vue Recette
+FLASH = "flash"  # (niveau, message) affiché une fois à l'écran suivant
+FORM_ERRORS = "form_errors"  # messages d'erreur du dernier formulaire envoyé
 # Backend simulé (mode mock) : une instance par session de navigateur. Volontairement
 # hors de _DEFAULTS pour que la déconnexion ne perde pas les données de démonstration.
 MOCK_BACKEND = "mock_backend"
@@ -32,6 +34,8 @@ _DEFAULTS: dict[str, Any] = {
     AUTH: None,
     PENDING_EXTRACTION: None,
     CURRENT_RECIPE: None,
+    FLASH: None,
+    FORM_ERRORS: (),
 }
 
 
@@ -66,3 +70,20 @@ def clear_session(state: MutableMapping[str, Any] | None = None) -> None:
     store = _store(state)
     for key, default in _DEFAULTS.items():
         store[key] = default
+
+
+FlashLevel = str  # "info" | "success" | "warning"
+
+
+def set_flash(
+    level: FlashLevel, message: str, state: MutableMapping[str, Any] | None = None
+) -> None:
+    """Message à afficher une seule fois après le prochain rechargement."""
+    _store(state)[FLASH] = (level, message)
+
+
+def pop_flash(state: MutableMapping[str, Any] | None = None) -> tuple[FlashLevel, str] | None:
+    store = _store(state)
+    value = store.get(FLASH)
+    store[FLASH] = None
+    return value if isinstance(value, tuple) and len(value) == 2 else None

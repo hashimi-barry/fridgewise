@@ -11,7 +11,6 @@ enregistrés que lorsque la session est authentifiée.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -208,7 +207,7 @@ def _to_st_page(spec: PageSpec) -> st.Page:
 
 
 def build_navigation(
-    authenticated: bool, logout: Callable[[], None], *, demo: bool = False
+    authenticated: bool, *, demo: bool = False
 ) -> list[st.Page] | dict[str, list[st.Page]]:
     """Construit la structure attendue par ``st.navigation``.
 
@@ -223,6 +222,11 @@ def build_navigation(
     for spec in private_pages(demo=demo):
         grouped[spec.section].append(_to_st_page(spec))  # type: ignore[index]
     grouped["Compte"].append(
-        st.Page(logout, title="Déconnexion", icon=":material/logout:", url_path="deconnexion")
+        st.Page(
+            VIEWS_DIR / "logout.py",
+            title="Déconnexion",
+            icon=":material/logout:",
+            url_path="deconnexion",
+        )
     )
     return {section: pages for section, pages in grouped.items() if pages}

@@ -30,7 +30,7 @@ testée, puis démontrée avant de passer à la suivante.
 | 1 | Socle | Navigation, état de session, registre d'écrans, CI | — | 20 nov. ✅ |
 | 1b | Système de design | Thème clair/sombre, polices, composants, animations, mode démo | — | 24 nov. ✅ |
 | 2 | Contrats et client API | Modèles Pydantic, client httpx, erreurs, backend simulé | Membre 2 | 25 nov. ✅ |
-| 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 (endpoint auth) | 23 nov. |
+| 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 | 25 nov. ✅ |
 | 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. |
 | 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 27 nov. |
 | 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 28 nov. |
@@ -95,7 +95,21 @@ contre le vrai backend : `tests/integration` (10 tests, ignorés sans
   erreur réseau donnent une `ApiError` typée ; les réponses du backend simulé valident les
   modèles ; une réponse non conforme au contrat est rejetée.
 
-### Pièce 3 — Authentification
+### Pièce 3 — Authentification ✅
+
+**Livré (25 nov.) :** connexion et inscription branchées sur `/auth/login` et `/auth/signup`
+(traitement dans le rappel du bouton : le courriel reste rempli en cas d'erreur, le mot de
+passe est effacé de l'état des widgets dans tous les cas), validation immédiate (courriel,
+8 à 128 caractères, confirmation), message de bienvenue, compte affiché dans la barre
+latérale, déconnexion en écran dédié (`views/logout.py`) avec révocation côté serveur,
+`handle_api_error` qui renvoie à la connexion avec un message quand la session expire.
+Sécurité : `fridgewise_ui/text.escape_md` neutralise le Markdown et les liens automatiques
+dans tout texte venant de l'utilisateur, du backend ou du LLM (vérifié dans le navigateur :
+aucune image externe chargée, aucun lien créé). Testé contre le vrai backend (connexion,
+mauvais mot de passe, inscription).
+
+**Plan initial :**
+
 
 - **Livré :** formulaires de connexion et d'inscription (`st.form`, validation du courriel),
   déconnexion, purge de session et retour à la connexion sur tout 401.
