@@ -26,15 +26,16 @@ MIGRATIONS = sorted((Path(__file__).parents[3] / "database" / "migrations").glob
 TEST_DB = "fridgewise_test"
 API_PASSWORD = "integration-test-api-password"
 
-pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="FRIDGEWISE_TEST_ADMIN_URL non défini")
-
-
 def _url(**changes: str) -> str:
     return make_conninfo(**{**conninfo_to_dict(ADMIN_URL), **changes})
 
 
 @pytest.fixture(scope="session")
 def database():
+    # Un `pytestmark` défini dans un conftest.py n'a aucun effet : le skip doit être ici.
+    # Tous les tests d'intégration passent par cette fixture (directement ou via api / admin).
+    if not ADMIN_URL:
+        pytest.skip("FRIDGEWISE_TEST_ADMIN_URL non défini : tests d'intégration ignorés")
     with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
         admin.execute(f"drop database if exists {TEST_DB} with (force)")
         admin.execute(f"create database {TEST_DB}")
@@ -57,7 +58,7 @@ def api(database):
 
 
 @pytest.fixture
-def admin():
+def admin(database):
     """Connexion superutilisateur à la base de test (contourne la RLS) pour préparer des données."""
     with psycopg.connect(_url(dbname=TEST_DB), autocommit=True, row_factory=dict_row) as conn:
         yield conn

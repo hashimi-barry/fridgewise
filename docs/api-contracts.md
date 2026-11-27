@@ -29,7 +29,8 @@
 | 403 | `forbidden` | Accès refusé par la RLS |
 | 404 | `not_found` | Ressource absente (ou appartenant à un autre utilisateur) |
 | 409 | `conflict`, `email_taken`, `duplicate`, `already_added` | Stock insuffisant, recette déjà consommée ; courriel déjà inscrit ; doublon dans la liste d'épicerie ; recette déjà ajoutée à la liste |
-| 422 | `validation_error`, `unprocessable`, `constraint_violation` | Corps invalide, unité incompatible |
+| 422 | `validation_error`, `unprocessable`, `constraint_violation`, `invalid_recipe`, `generation_failed` | Corps invalide, unité incompatible ; recette refusée par les règles (`details` = problèmes) ; aucune recette générée valide après 3 tentatives |
+| 502 | `llm_unavailable` | Le LLM n'a pas répondu (génération) |
 | 429 | `rate_limited` | Trop de tentatives de connexion |
 | 500 / 503 | `database_error`, `database_unavailable` | Erreur interne ; base PostgreSQL arrêtée |
 
@@ -314,9 +315,55 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 | Sortie du modèle inutilisable | 422 | `extraction_failed` |
 | Service de vision indisponible | 502 | `llm_unavailable` |
 
-### `POST /recipes/generate` — membre 4
+### Génération — `POST /recipes/generate` et `POST /recipes/target` (membres 2 et 4) — **implémenté**
 
-Entrées : l'inventaire trié par péremption (`GET /inventory`) et le profil (`GET /profile`). Sortie proposée : directement le corps de `POST /recipes` (section 4). L'enregistrement renvoie l'`id` nécessaire pour `/consume`.
+Format de sortie du LLM, règles du validateur et boucle de régénération : voir [`generation.md`](generation.md).
+Le fournisseur se choisit avec la variable `LLM_PROVIDER` (`fake` par défaut : aucun appel réseau).
+
+Le backend lit l'inventaire (trié par péremption) et le profil, lance la génération (1 appel + 2 régénérations
+au plus), puis enregistre la recette acceptée **par le même chemin que `POST /recipes`** (revérification
+complète dans une transaction).
+
+**`POST /recipes/generate`** → `201`
+
+```json
+// Entrée (tous les champs sont facultatifs)
+{ "meal_type": "souper", "available_minutes": 30 }
+// Sortie
+{ "recipe": { /* Recipe, section 4 : id, status "proposed", ingredients… */ },
+  "meal_type": "souper",
+  "generation": { "provider": "fake", "prompt_version": "v1",
+                  "attempts": [ { "attempt": 1, "raw_output": "{…}", "accepted": true, "errors": [] } ] } }
+```
+
+`meal_type` : `dejeuner` (matin), `diner` (midi), `souper` (soir), `collation`. Limite de temps appliquée :
+min(`available_minutes`, `max_prep_minutes` du profil). Ensuite : `/recipes/{id}/consume` ou `/discard`.
+
+**`POST /recipes/target`** → `200`
+
+```json
+// Entrée
+{ "dish": "Pâtes à la crème", "available_minutes": 45 }
+// Sortie
+{ "complete": false, "recipe": null,
+  "classification": { "available": [ … ], "missing_required": [ { "name": "Crème 35 %", "quantity": 200.0,
+                      "unit": "ml", "inventory_item_id": null, "substitute": null } ], "missing_optional": [ … ] },
+  "shopping_list": [ { "name": "Crème 35 %", "quantity": 200.0, "unit": "ml" } ],
+  "generation": { … } }
+```
+
+- `complete: true` : rien d'obligatoire ne manque, la recette est enregistrée (`recipe`) ; ajout des
+  manquants facultatifs à la liste : `POST /shopping-list/from-recipe/{recipe.id}`.
+- `complete: false` : **rien n'est enregistré** ; `shopping_list` est à afficher, l'ajout se fait article par
+  article (`POST /shopping-list`).
+
+**Erreurs** (format commun) :
+
+| HTTP | `code` | `details` |
+|---|---|---|
+| 422 | `generation_failed` | `errors` (dernière tentative) et `generation` (toutes les tentatives) |
+| 502 | `llm_unavailable` | `generation` (la dernière tentative a `raw_output: null`) |
+| 422 | `invalid_recipe` | Stock modifié pendant la génération : recette refusée à l'enregistrement |
 
 ## Décisions d'équipe (24 novembre)
 
