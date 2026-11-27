@@ -299,6 +299,21 @@ La fonction de calcul (`shopping_needs` dans `app/services/shopping.py`) est pur
 
 Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ inconnu → 422), ou on l'ignore côté backend : **à décider ensemble**.
 
+**Implémentation (membre 3, branche `feature/ai-extraction`)** — la route existe, avec `LLM_PROVIDER=fake` elle renvoie un reçu fictif de trois produits (dont un « à vérifier »), sans clé ni réseau.
+
+- Authentification requise (jeton habituel). L'image est vérifiée sur son **contenu** (JPEG, PNG ou WebP), pas sur l'en-tête envoyé, puis traitée en mémoire et **jamais conservée**.
+- Le service **ne devine pas** : une quantité, une unité ou une date illisible vaut `null` (le frontend affiche alors la ligne « à vérifier »), avec un avertissement dans `warnings`. `quantity`/`unit` sont déjà en unités canoniques (`g`, `ml`, `unit`).
+- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`, et l'estimation FoodKeeper se fait à l'enregistrement (`/inventory/confirm`, membre 2).
+- Au plus 50 produits (limite de `/inventory/batch`).
+
+| Cas | Statut | `error.code` |
+|---|---|---|
+| Fichier absent | 422 | `validation_error` |
+| Image de plus de 5 Mo | 400 | `image_too_large` |
+| Ni JPEG, ni PNG, ni WebP | 400 | `invalid_image` |
+| Sortie du modèle inutilisable | 422 | `extraction_failed` |
+| Service de vision indisponible | 502 | `llm_unavailable` |
+
 ### `POST /recipes/generate` — membre 4
 
 Entrées : l'inventaire trié par péremption (`GET /inventory`) et le profil (`GET /profile`). Sortie proposée : directement le corps de `POST /recipes` (section 4). L'enregistrement renvoie l'`id` nécessaire pour `/consume`.

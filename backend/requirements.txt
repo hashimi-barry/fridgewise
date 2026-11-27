@@ -5,3 +5,4 @@ pydantic-settings>=2.3
 psycopg[binary,pool]>=3.2
 argon2-cffi>=23.1
 PyJWT>=2.8
+python-multipart>=0.0.9
