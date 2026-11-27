@@ -9,6 +9,7 @@ Source de vérité : `database/migrations/` (PostgreSQL 16 dans Docker, voir `do
 | `0002_recipe_details.sql` | ordre des ingrédients (`position`), index sur `inventory_item_id`, `instructions` obligatoirement une liste JSON |
 | `0003_shopping_list.sql` | fusion des doublons de la liste d'épicerie (`name_key` + 2 index uniques partiels), `recipes.shopping_list_added_at` |
 | `0004_food_categories.sql` | type `food_category` (liste fermée), conversion des catégories texte existantes (inconnues → `autre`) |
+| `0005_generation_log.sql` | journal des générations (livrable 7) : `generation_runs` et `generation_attempts`, en ajout seul |
 
 ## Vue d'ensemble
 
@@ -19,6 +20,8 @@ auth.users (0000)
    │ 1─n  recipes ──1─n recipe_ingredients ──n─0..1 inventory_items
    │ 1─n  shopping_list_items ──n─0..1 recipes
    │ 1─n  stock_movements        historique (écrit par trigger uniquement)
+   │ 1─n  generation_runs ──1─n generation_attempts   journal des générations (ajout seul)
+   │            └──n─0..1 recipes
 ```
 
 ## Tables
@@ -82,6 +85,30 @@ Au plus un article non coché par (utilisateur, `name_key`, `unit`) : deux index
 `item_id` (sans clé étrangère : le lot peut être supprimé), `item_name`, `delta` (+/−), `unit`, `reason` (`add`, `adjust`, `consume`, `discard`), `recipe_id`.
 Alimentée par un trigger sur `inventory_items` → permet plus tard des statistiques anti-gaspillage (quantités jetées vs consommées).
 
+### `generation_runs` et `generation_attempts` (journal des générations, 0005)
+Une ligne de `generation_runs` par appel à `POST /recipes/generate` ou `/recipes/target`, réussi ou non :
+
+| Colonne | Type | Notes |
+|---|---|---|
+| mode | `generation_mode` | `generate`, `suggestion`, `target` |
+| request | jsonb (objet, ≤ 2 Ko) | paramètres de la demande : `meal_type`, `available_minutes`, `dish` |
+| provider, prompt_version | text | ex. `fake`, `v1` |
+| outcome | `generation_outcome` | `accepted`, `rejected` (aucune tentative valide), `llm_unavailable`, `save_failed` (recette valide refusée à l'enregistrement) |
+| recipe_id | uuid → recipes, `on delete set null` | seulement si `accepted` ; null en `/target` incomplet |
+| final_errors | jsonb (liste) | erreurs qui ont arrêté la demande (vide si acceptée) |
+
+Une ligne de `generation_attempts` par appel au LLM : `attempt` (1 à 3), `raw_output` (null si le LLM n'a pas répondu ; ≤ 60 000 caractères, au-delà le backend tronque), `accepted`, `errors` (liste `{field, code, message}` du validateur ; vide si acceptée).
+
+Exemple pour le rapport — taux d'acceptation au premier essai et erreurs les plus fréquentes :
+
+```sql
+select count(*) filter (where a.attempt = 1 and a.accepted)::float / nullif(count(distinct r.id), 0) as premier_essai
+from generation_runs r join generation_attempts a on a.run_id = r.id;
+
+select e->>'code' as code, count(*) from generation_attempts a, jsonb_array_elements(a.errors) e
+group by 1 order by 2 desc;
+```
+
 ## Schéma `auth` (0000)
 
 | Table | Contenu |
@@ -95,6 +122,7 @@ Alimentée par un trigger sur `inventory_items` → permet plus tard des statist
 - **RLS activée sur toutes les tables** : chaque politique compare `user_id` à `auth.uid()`, qui lit l'identifiant placé par le backend dans la transaction (`set_config('request.jwt.claim.sub', …, true)`). Ce réglage disparaît à la fin de la transaction.
 - `authenticated` ne peut pas lire `auth.users` (mots de passe) ni les sessions.
 - `stock_movements` n'est modifiable que par le trigger (`security definer`).
+- Journal des générations en **ajout seul** : `authenticated` a `select` et `insert`, ni `update` ni `delete`. Les politiques d'insertion vérifient aussi que la recette liée et la demande parente appartiennent à l'utilisateur (une clé étrangère ignore la RLS).
 - Compatibilité : `0001_init.sql` fonctionne aussi tel quel sur Supabase, si l'équipe veut y déployer plus tard (sans `0000`).
 
 ## Fonction `consume_recipe(p_recipe_id uuid) → jsonb`
@@ -109,3 +137,4 @@ Une seule transaction : verrouille la recette (`FOR UPDATE`, pas de double conso
 - Rôle `anon` sans aucun accès ; suppression d'un compte en cascade sans erreur.
 - Le rôle de l'API, même avec ses identifiants, ne peut lire aucune table de l'application directement.
 - Rotation des sessions, détection de réutilisation d'un jeton, déconnexion.
+- Journal des générations : écrit pour une génération acceptée et rejetée, invisible d'un autre utilisateur, modification et suppression refusées, liaison à la recette ou à la demande d'un autre utilisateur refusée, conservé quand la recette est supprimée.
