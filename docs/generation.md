@@ -238,5 +238,11 @@ Remarque issue de la PR #4 (liste d'épicerie) :
 - [ ] Après la fusion de la PR #16 (journal) : `_run` et `_save` prennent un `_Journal` en plus.
       Le membre 4 adaptera `app/routers/suggestion.py` (son fichier) pour journaliser aussi les
       suggestions (`mode = 'suggestion'`, déjà prévu par la migration 0005).
+- [ ] PR #16, `tests/test_generation_api.py::test_journal_accepted_with_recipe` échouera après
+      fusion : il vérifie `run["prompt_version"] == "v1"` en dur, alors que `PROMPT_VERSION` vaut
+      maintenant `"v2"` (règle des aliments `unknown`, voir « Prompt et boucle de régénération »).
+      Erreur obtenue : `AssertionError: 'v2' == 'v1'`. Correctif proposé : comparer à la constante,
+      `from app.services.generation.prompts import PROMPT_VERSION` puis
+      `run["prompt_version"] == PROMPT_VERSION`, pour que le test ne casse plus à chaque version du prompt.
 - [ ] `docs/api-contracts.md`, section 7 : ajouter `POST /recipes/suggestion` (lien vers la section
       ci-dessus) ; l'exemple `"prompt_version": "v1"` est maintenant `"v2"`.
