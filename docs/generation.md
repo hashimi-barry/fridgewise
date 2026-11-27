@@ -84,12 +84,18 @@ insiste donc sur les synonymes et dérivés.
 
 ## Prompt et boucle de régénération
 
-**Prompt** (`app/services/generation/prompts.py`, version `PROMPT_VERSION = "v1"`) :
+**Prompt** (`app/services/generation/prompts.py`, version `PROMPT_VERSION = "v2"`) :
 - message système : règles fixes (item_id recopiés, priorité `expiring_soon`, pas d'aliment `expired`,
+  aliment `unknown` (sans date, ex. ajouté par photo) utilisable mais jamais prioritaire,
   unités `g`/`ml`/`unit`, exclusions **avec synonymes et dérivés**, préférences, temps, type de repas,
   portions, statuts, `manquant_obligatoire` réservé à `/target`, « oe » au lieu de « œ », format JSON) ;
 - message utilisateur : un seul bloc `<donnees>…</donnees>` en JSON (demande, profil, inventaire trié
-  par péremption avec `jours_avant_peremption` et `statut_peremption`).
+  par péremption avec `jours_avant_peremption` et `statut_peremption`). Les aliments sans date
+  arrivent en dernier (`order by expiry_date asc nulls last` dans `GET /inventory`), avec
+  `jours_avant_peremption: null` et `statut_peremption: "unknown"`.
+
+`v2` (27 nov.) : règle 2 précisée pour les aliments `unknown`. `prompt_version` étant enregistré
+avec chaque génération, les résultats `v1` et `v2` restent comparables séparément.
 
 **Injection de prompt** : les textes de l'utilisateur (noms, exclusions, préférences, plat) ne vont
 jamais dans le message système ; dans le bloc, `<` et `>` sont encodés (`<`) pour qu'un nom
