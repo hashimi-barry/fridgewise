@@ -140,6 +140,36 @@ aliments non périmés dans l'ordre de péremption. Il ignore volontairement exc
 - `shopping_list` = `shopping_needs` (membre 2) sur les ingrédients validés : manquants entiers, plus
   le manque éventuel des lots liés. Affichage seulement.
 
+## Suggestion selon l'heure (`suggestion.py`)
+
+**`POST /api/v1/recipes/suggestion`** → `201` : comme `/generate`, mais le type de repas n'est pas
+demandé, il est déduit de l'heure locale. Entrée facultative : `{ "available_minutes": 30 }` (corps
+vide accepté). Sortie : celle de `/generate` (`recipe`, `meal_type` = type choisi, `generation`).
+Mêmes erreurs : `generation_failed` (422), `llm_unavailable` (502), `invalid_recipe` (422).
+
+> **Proposition à valider par l'équipe** (décision en attente) — plages horaires :
+>
+> | Heure locale | `meal_type` |
+> |---|---|
+> | 5 h à 10 h 59 | `dejeuner` |
+> | 11 h à 14 h 59 | `diner` |
+> | 17 h à 20 h 59 | `souper` |
+> | 15 h à 16 h 59, 21 h à 4 h 59 | `collation` |
+>
+> Tout est dans la constante `MEAL_HOURS` de `app/services/generation/suggestion.py` (heures de début
+> et de fin incluses) : c'est le seul endroit à modifier.
+
+- **Fuseau** : `app_timezone` (`America/Toronto` par défaut), lu par `local_now()`. Un instant sans
+  fuseau est refusé. Amélioration prévue : l'heure locale envoyée par le frontend.
+- **POST et non GET** : la route appelle le LLM et **enregistre** une recette ; elle n'est ni sûre ni
+  idempotente (deux appels = deux recettes). Un `GET /recipes/suggestion` tombe sur
+  `GET /recipes/{recipe_id}` et reçoit `422 validation_error` (« suggestion » n'est pas un UUID),
+  sans rien générer.
+- **Réutilisation** : `app/routers/suggestion.py` importe `_context`, `_run` et `_save` de
+  `app/routers/generation.py` (membre 2) au lieu de les réécrire.
+- Tests : `tests/test_generation_suggestion.py` (plages, fuseau, boucle) et
+  `tests/test_generation_suggestion_api.py` (route, montée sur l'application de test).
+
 ## Liste d'épicerie
 
 Le module **n'écrit rien** dans la liste et ne recalcule pas les manquants : il réutilise
@@ -200,4 +230,13 @@ Remarque issue de la PR #4 (liste d'épicerie) :
 
 - [x] Routeur `app/routers/generation.py` (`POST /recipes/generate`, `POST /recipes/target`)
       inclus dans `main.py` ; tests : `tests/test_generation_api.py`.
-- [ ] `/suggestion` : déclencheur selon l'heure (correspondance heure → type de repas à décider).
+- [x] `/suggestion` : déclencheur selon l'heure — fait par le membre 4 (`app/routers/suggestion.py`,
+      plages à valider par l'équipe, voir « Suggestion selon l'heure »).
+- [ ] Inclure le routeur de suggestion dans `main.py` : `from app.routers import suggestion`, puis
+      `app.include_router(suggestion.router)`. Le test `tests/test_generation_suggestion_api.py`
+      fonctionne avant comme après (il ne monte le routeur que s'il est absent).
+- [ ] Après la fusion de la PR #16 (journal) : `_run` et `_save` prennent un `_Journal` en plus.
+      Le membre 4 adaptera `app/routers/suggestion.py` (son fichier) pour journaliser aussi les
+      suggestions (`mode = 'suggestion'`, déjà prévu par la migration 0005).
+- [ ] `docs/api-contracts.md`, section 7 : ajouter `POST /recipes/suggestion` (lien vers la section
+      ci-dessus) ; l'exemple `"prompt_version": "v1"` est maintenant `"v2"`.
