@@ -28,6 +28,14 @@ def ing(name, qty, unit, item=None):
     ("Mer de sel", ["fruits de mer"], False),       # tous les mots doivent y être
     ("Lait d'avoine", ["noix"], False),
     ("Pomme", ["   "], False),                      # terme vide ignoré
+    # Ligatures : « bœuf » et « boeuf » sont le même mot
+    ("Boeuf haché", ["bœuf"], True),
+    ("Bœuf haché", ["boeuf"], True),
+    ("Œufs bio", ["oeuf"], True),
+    ("Oeufs bio", ["œufs"], True),
+    ("Cœur de laitue", ["coeur"], True),
+    ("Ex æquo", ["aequo"], True),
+    ("Bœuf haché", ["uf"], False),                  # plus de faux mot « uf »
 ])
 def test_excluded(name, excluded, hit):
     assert bool(find_excluded_ingredients([name], excluded)) is hit
