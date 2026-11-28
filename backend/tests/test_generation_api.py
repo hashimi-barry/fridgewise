@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.deps import get_recipe_repo
+from app.deps import get_generation_log_repo, get_recipe_repo
 from app.errors import AppError
 from app.services.llm.client import LLMUnavailableError
 from app.services.llm.factory import get_llm_client
@@ -41,9 +41,36 @@ class FakeRecipeRepository:
                 "ingredients": ings, "missing_count": sum(i["is_missing"] for i in ings), "can_consume": True}
 
 
+class FakeGenerationLogRepository:
+    """Journal en mémoire ; `fail=True` simule une panne d'écriture."""
+
+    def __init__(self) -> None:
+        self.runs: list[dict] = []
+        self.fail = False
+
+    def record(self, run: dict, attempts: list[dict]) -> uuid.UUID:
+        if self.fail:
+            raise RuntimeError("base indisponible")
+        run_id = uuid.uuid4()
+        self.runs.append({**run, "id": run_id, "attempts": attempts, "attempt_count": len(attempts),
+                          "created_at": datetime.now(UTC).isoformat()})
+        return run_id
+
+    def list(self, *, limit: int) -> list[dict]:
+        return [{k: v for k, v in r.items() if k != "attempts"} for r in reversed(self.runs)][:limit]
+
+    def get(self, run_id: uuid.UUID) -> dict | None:
+        return next((r for r in self.runs if r["id"] == run_id), None)
+
+
 @pytest.fixture
 def recipe_repo(inventory_repo):
     return FakeRecipeRepository(inventory_repo)
+
+
+@pytest.fixture
+def log_repo():
+    return FakeGenerationLogRepository()
 
 
 @pytest.fixture
@@ -53,8 +80,9 @@ def llm():
 
 
 @pytest.fixture
-def api(client, recipe_repo, llm):
+def api(client, recipe_repo, log_repo, llm):
     client.app.dependency_overrides[get_recipe_repo] = lambda: recipe_repo
+    client.app.dependency_overrides[get_generation_log_repo] = lambda: log_repo
     client.app.dependency_overrides[get_llm_client] = lambda: llm["client"]
     return client
 
@@ -232,3 +260,95 @@ def test_target_requires_dish(api):
     resp = api.post(TARGET, json={})
     assert resp.status_code == 422
     assert resp.json()["error"]["details"][0]["field"] == "dish"
+
+
+# --- Journal des générations (livrable 7) -----------------------------------------
+
+def test_journal_accepted_with_recipe(api, llm, stock, log_repo):
+    use(llm, recipe_json(stock))
+    body = api.post(GENERATE, json={"meal_type": "souper", "available_minutes": 30}).json()
+    (run,) = log_repo.runs
+    assert run["outcome"] == "accepted" and run["mode"] == "generate"
+    assert str(run["recipe_id"]) == body["recipe"]["id"]
+    assert run["request"] == {"meal_type": "souper", "available_minutes": 30}
+    assert run["provider"] == "fake" and run["prompt_version"] == "v1"
+    assert [a["accepted"] for a in run["attempts"]] == [True]
+    assert body["generation"]["log_id"] == str(run["id"])
+
+
+def test_journal_keeps_rejected_attempts(api, llm, stock, log_repo):
+    invented = recipe_json(stock, {"item_id": str(uuid.uuid4()), "nom": "Truffe", "quantite": 10,
+                                   "unite": "g", "statut": "disponible"})
+    use(llm, invented, recipe_json(stock))
+    api.post(GENERATE, json={})
+    (run,) = log_repo.runs
+    assert [a["accepted"] for a in run["attempts"]] == [False, True]
+    assert run["attempts"][0]["raw_output"] == invented
+    assert run["attempts"][0]["errors"][0]["code"] == "item_not_found"
+
+
+def test_journal_generation_failed(api, llm, stock, log_repo):
+    use(llm, "pas du json", "pas du json", "pas du json")
+    resp = api.post(GENERATE, json={})
+    assert resp.status_code == 422
+    (run,) = log_repo.runs
+    assert run["outcome"] == "rejected" and run["recipe_id"] is None and len(run["attempts"]) == 3
+    assert run["final_errors"][0]["code"] == "invalid_json"
+    assert resp.json()["error"]["details"]["generation"]["log_id"] == str(run["id"])
+
+
+def test_journal_llm_unavailable(api, llm, stock, log_repo):
+    use(llm, LLMUnavailableError("délai dépassé"))
+    resp = api.post(GENERATE, json={})
+    (run,) = log_repo.runs
+    assert run["outcome"] == "llm_unavailable" and run["attempts"][0]["raw_output"] is None
+    assert run["final_errors"][0]["code"] == "llm_unavailable"
+    assert resp.json()["error"]["details"]["generation"]["log_id"] == str(run["id"])
+
+
+def test_journal_save_failed(api, llm, stock, inventory_repo, log_repo):
+    def shrink_then_answer(_messages):
+        inventory_repo.rows[stock["Oeufs"]]["quantity"] = 1
+        return recipe_json(stock)
+    llm["client"] = FakeLLMClient(responder=shrink_then_answer)
+    assert api.post(GENERATE, json={}).status_code == 422
+    (run,) = log_repo.runs
+    assert run["outcome"] == "save_failed" and run["recipe_id"] is None
+    assert run["final_errors"][0]["code"] == "insufficient_stock"
+
+
+def test_journal_target_incomplete(api, llm, stock, log_repo):
+    creme = {"item_id": None, "nom": "Crème", "quantite": 200, "unite": "ml", "statut": "manquant_obligatoire"}
+    use(llm, recipe_json(stock, creme))
+    api.post(TARGET, json={"dish": "Quiche"})
+    (run,) = log_repo.runs
+    assert run["mode"] == "target" and run["outcome"] == "accepted" and run["recipe_id"] is None
+    assert run["request"] == {"dish": "Quiche"}
+
+
+def test_journal_failure_does_not_break_generation(api, llm, stock, log_repo, recipe_repo):
+    log_repo.fail = True
+    use(llm, recipe_json(stock))
+    resp = api.post(GENERATE, json={})
+    assert resp.status_code == 201
+    assert resp.json()["generation"]["log_id"] is None
+    assert len(recipe_repo.created) == 1
+
+
+def test_journal_clips_huge_output(api, llm, stock, log_repo):
+    use(llm, "x" * 70_000, recipe_json(stock))
+    api.post(GENERATE, json={})
+    first = log_repo.runs[0]["attempts"][0]
+    assert len(first["raw_output"]) == 60_000 and first["raw_output"].endswith("[…tronqué]")
+    assert first["errors"][0]["code"] == "output_too_long"
+
+
+def test_list_and_get_generations(api, llm, stock, log_repo):
+    use(llm, recipe_json(stock))
+    api.post(GENERATE, json={})
+    listed = api.get("/api/v1/generations").json()
+    assert len(listed) == 1 and "attempts" not in listed[0] and listed[0]["attempt_count"] == 1
+    detail = api.get(f"/api/v1/generations/{listed[0]['id']}").json()
+    assert detail["attempts"][0]["accepted"] is True
+    assert api.get(f"/api/v1/generations/{uuid.uuid4()}").status_code == 404
+    assert api.get("/api/v1/generations?limit=0").status_code == 422
