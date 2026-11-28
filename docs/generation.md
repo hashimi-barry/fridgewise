@@ -213,8 +213,9 @@ Remarques issues de la relecture de la PR #3 (`feature/recipes`) :
       normalisation NFKD. (Le membre 4 le contourne de son côté avant d'appeler la fonction.)
 - [ ] `POST /recipes` ne contrôle les exclusions que sur le nom de l'ingrédient, pas sur le nom
       du lot lié : « Beurre » lié au lot « Beurre d'arachide » passe si « arachide » est exclu.
-- [ ] Journal des tentatives et des rejets (livrable 7) : aucune table. La génération renvoie
-      `attempts` (sortie brute, erreurs, acceptée ou non), y compris dans le 422 ; à enregistrer.
+- [x] Journal des tentatives et des rejets (livrable 7) : chaque génération, réussie ou non, est enregistrée
+      avec toutes ses tentatives dans `generation_runs` / `generation_attempts` (migration 0005) ;
+      lecture : `GET /generations` et `GET /generations/{id}`.
 - [ ] `RecipeCreate` ne garde ni `statut` (manquant obligatoire / facultatif), ni `substitut`,
       ni `justification`, ni le type de repas : seulement dans `llm_payload`, que l'API ne renvoie
       pas. À exposer si le frontend doit les afficher.

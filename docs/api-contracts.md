@@ -365,6 +365,19 @@ min(`available_minutes`, `max_prep_minutes` du profil). Ensuite : `/recipes/{id}
 | 502 | `llm_unavailable` | `generation` (la dernière tentative a `raw_output: null`) |
 | 422 | `invalid_recipe` | Stock modifié pendant la génération : recette refusée à l'enregistrement |
 
+**Journal des générations (livrable 7)** — chaque appel à `/generate` ou `/target`, réussi ou non, est
+enregistré avec toutes ses tentatives (tables `generation_runs` / `generation_attempts`, migration 0005).
+`generation.log_id` (dans la réponse, ou dans `details.generation` d'une erreur) donne l'entrée ; il vaut `null`
+si l'écriture du journal a échoué (la génération, elle, n'échoue pas pour autant).
+
+| Route | Réponse |
+|---|---|
+| `GET /generations?limit=20` (1 à 100) | Demandes de l'utilisateur, plus récentes d'abord : `id`, `mode`, `request`, `provider`, `prompt_version`, `outcome`, `recipe_id`, `final_errors`, `attempt_count`, `created_at` |
+| `GET /generations/{id}` | Même chose + `attempts` (`attempt`, `raw_output`, `accepted`, `errors`) ; `404 not_found` si l'entrée n'existe pas ou appartient à un autre utilisateur |
+
+`outcome` : `accepted`, `rejected` (aucune tentative valide), `llm_unavailable`, `save_failed` (recette valide,
+mais refusée à l'enregistrement). Le journal est en ajout seul : aucune route ne le modifie ni ne le supprime.
+
 ## Décisions d'équipe (24 novembre)
 
 | Question | Décision | Conséquence |

@@ -56,6 +56,7 @@ def create_app(database: Database | None = None) -> FastAPI:
     app.include_router(inventory.router)
     app.include_router(recipes.router)
     app.include_router(generation.router)
+    app.include_router(generation.log_router)
     app.include_router(stock.router)
     app.include_router(shopping.router)
     app.include_router(ai.router)

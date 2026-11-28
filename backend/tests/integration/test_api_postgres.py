@@ -139,7 +139,8 @@ def test_api_role_has_no_direct_table_access(database):
     `database` : crée la base de test (le test ne dépend plus de l'ordre d'exécution)."""
     url = _url(dbname=TEST_DB, user="fridgewise_api", password=API_PASSWORD)
     with psycopg.connect(url) as conn:
-        for table in ("public.inventory_items", "public.profiles", "public.recipes"):
+        for table in ("public.inventory_items", "public.profiles", "public.recipes",
+                      "public.generation_runs", "public.generation_attempts"):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 conn.execute(f"select * from {table}")
             conn.rollback()

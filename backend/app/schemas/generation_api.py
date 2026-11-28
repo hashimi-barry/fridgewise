@@ -7,7 +7,8 @@ décrit que ce que l'API reçoit du frontend et lui renvoie.
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,11 +44,13 @@ class AttemptOut(BaseModel):
 
 
 class GenerationInfo(BaseModel):
-    """Trace de la génération : à afficher en démo et à journaliser (livrable 7)."""
+    """Trace de la génération, à afficher en démo. Enregistrée dans le journal (livrable 7)."""
 
     provider: str
     prompt_version: str
     attempts: list[AttemptOut]
+    log_id: UUID | None = Field(
+        default=None, description="Entrée du journal (GET /generations/{id}) ; null si l'écriture du journal a échoué")
 
 
 class GenerateResponse(BaseModel):
@@ -86,8 +89,33 @@ class TargetResponse(BaseModel):
     generation: GenerationInfo
 
 
-def generation_info(result: Any) -> dict[str, Any]:
+def generation_info(result: Any, log_id: UUID | None = None) -> dict[str, Any]:
     """GenerationResult (membre 4) -> GenerationInfo."""
     return {"provider": result.provider, "prompt_version": result.prompt_version,
-            "attempts": result.attempts_as_dicts()}
+            "attempts": result.attempts_as_dicts(), "log_id": str(log_id) if log_id else None}
+
+
+# --- Journal des générations (GET /generations) --------------------------------
+
+GenerationMode = Literal["generate", "suggestion", "target"]
+GenerationOutcome = Literal["accepted", "rejected", "llm_unavailable", "save_failed"]
+
+
+class GenerationRunSummary(BaseModel):
+    id: UUID
+    mode: GenerationMode
+    request: dict[str, Any] = Field(description="Paramètres de la demande : meal_type, available_minutes, dish")
+    provider: str
+    prompt_version: str
+    outcome: GenerationOutcome = Field(
+        description="accepted, rejected (aucune tentative valide), llm_unavailable, "
+                    "save_failed (recette valide refusée à l'enregistrement)")
+    recipe_id: UUID | None
+    final_errors: list[dict[str, Any]] = Field(description="Erreurs qui ont arrêté la demande (vide si acceptée)")
+    attempt_count: int
+    created_at: datetime
+
+
+class GenerationRun(GenerationRunSummary):
+    attempts: list[AttemptOut]
 

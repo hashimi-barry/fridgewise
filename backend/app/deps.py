@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.config import Settings, get_settings
 from app.db import Database
 from app.errors import AppError
+from app.repositories.generation_log import GenerationLogRepository, PgGenerationLogRepository
 from app.repositories.inventory import InventoryRepository, PgInventoryRepository
 from app.repositories.profile import PgProfileRepository, ProfileRepository
 from app.repositories.recipes import PgRecipeRepository, RecipeRepository
@@ -76,3 +77,9 @@ def get_shopping_repo(
     user: CurrentUser = Depends(get_current_user), db: Database = Depends(get_database)
 ) -> ShoppingRepository:
     return PgShoppingRepository(db, user.id)
+
+
+def get_generation_log_repo(
+    user: CurrentUser = Depends(get_current_user), db: Database = Depends(get_database)
+) -> GenerationLogRepository:
+    return PgGenerationLogRepository(db, user.id)
