@@ -165,8 +165,12 @@ Mêmes erreurs : `generation_failed` (422), `llm_unavailable` (502), `invalid_re
   idempotente (deux appels = deux recettes). Un `GET /recipes/suggestion` tombe sur
   `GET /recipes/{recipe_id}` et reçoit `422 validation_error` (« suggestion » n'est pas un UUID),
   sans rien générer.
-- **Réutilisation** : `app/routers/suggestion.py` importe `_context`, `_run` et `_save` de
+- **Réutilisation** : `app/routers/suggestion.py` importe `_context`, `_Journal`, `_run` et `_save` de
   `app/routers/generation.py` (membre 2) au lieu de les réécrire.
+- **Journal** (livrable 7, migration 0005) : chaque suggestion, réussie ou non, est enregistrée avec
+  `mode = 'suggestion'` ; `request` contient `available_minutes` s'il est envoyé et le `meal_type`
+  **déduit de l'heure** (il n'est pas envoyé par le frontend, mais il faut le garder pour le rapport).
+  La réponse contient `generation.log_id`.
 - Tests : `tests/test_generation_suggestion.py` (plages, fuseau, boucle) et
   `tests/test_generation_suggestion_api.py` (route, montée sur l'application de test).
 
@@ -236,9 +240,8 @@ Remarque issue de la PR #4 (liste d'épicerie) :
 - [ ] Inclure le routeur de suggestion dans `main.py` : `from app.routers import suggestion`, puis
       `app.include_router(suggestion.router)`. Le test `tests/test_generation_suggestion_api.py`
       fonctionne avant comme après (il ne monte le routeur que s'il est absent).
-- [ ] Après la fusion de la PR #16 (journal) : `_run` et `_save` prennent un `_Journal` en plus.
-      Le membre 4 adaptera `app/routers/suggestion.py` (son fichier) pour journaliser aussi les
-      suggestions (`mode = 'suggestion'`, déjà prévu par la migration 0005).
+- [x] Après la fusion de la PR #16 (journal) : `app/routers/suggestion.py` passe le `_Journal` à
+      `_run` et `_save` ; les suggestions sont journalisées avec `mode = 'suggestion'` (membre 4).
 - [ ] PR #16, `tests/test_generation_api.py::test_journal_accepted_with_recipe` échouera après
       fusion : il vérifie `run["prompt_version"] == "v1"` en dur, alors que `PROMPT_VERSION` vaut
       maintenant `"v2"` (règle des aliments `unknown`, voir « Prompt et boucle de régénération »).

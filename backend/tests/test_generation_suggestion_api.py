@@ -11,13 +11,14 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.deps import get_recipe_repo
+from app.deps import get_generation_log_repo, get_recipe_repo
 from app.routers import suggestion
+from app.services.generation.prompts import PROMPT_VERSION
 from app.services.generation.suggestion import local_now
 from app.services.llm.client import LLMUnavailableError
 from app.services.llm.factory import get_llm_client
 from app.services.llm.fake import FakeLLMClient
-from tests.test_generation_api import FakeRecipeRepository, recipe_json, use
+from tests.test_generation_api import FakeGenerationLogRepository, FakeRecipeRepository, recipe_json, use
 
 SUGGESTION = "/api/v1/recipes/suggestion"
 TORONTO = ZoneInfo("America/Toronto")
@@ -33,6 +34,11 @@ def recipe_repo(inventory_repo):
 
 
 @pytest.fixture
+def log_repo():
+    return FakeGenerationLogRepository()
+
+
+@pytest.fixture
 def llm():
     return {"client": FakeLLMClient([])}
 
@@ -43,11 +49,12 @@ def clock():
 
 
 @pytest.fixture
-def api(client, recipe_repo, llm, clock):
+def api(client, recipe_repo, log_repo, llm, clock):
     app = client.app
     if not any(getattr(r, "path", None) == SUGGESTION for r in app.routes):  # pas encore dans main.py
         app.include_router(suggestion.router)
     app.dependency_overrides[get_recipe_repo] = lambda: recipe_repo
+    app.dependency_overrides[get_generation_log_repo] = lambda: log_repo
     app.dependency_overrides[get_llm_client] = lambda: llm["client"]
     app.dependency_overrides[local_now] = lambda: clock["now"]
     return client
@@ -159,3 +166,70 @@ def test_unknown_item_id_is_rejected(api, llm, stock, recipe_repo):
     resp = api.post(SUGGESTION)
     assert resp.status_code == 201
     assert resp.json()["generation"]["attempts"][0]["errors"][0]["code"] == "item_not_found"
+
+
+# --- Journal des générations (livrable 7) ------------------------------------------
+
+def test_journal_accepted(api, llm, stock, clock, log_repo):
+    clock["now"] = at(8)
+    use(llm, recipe_json(stock, meal="dejeuner"))
+    body = api.post(SUGGESTION, json={"available_minutes": 30}).json()
+    (run,) = log_repo.runs
+    assert run["mode"] == "suggestion" and run["outcome"] == "accepted"
+    assert str(run["recipe_id"]) == body["recipe"]["id"]
+    assert run["request"] == {"available_minutes": 30, "meal_type": "dejeuner"}  # type déduit de l'heure
+    assert run["provider"] == "fake" and run["prompt_version"] == PROMPT_VERSION
+    assert [a["accepted"] for a in run["attempts"]] == [True]
+    assert body["generation"]["log_id"] == str(run["id"])
+
+
+def test_journal_keeps_rejected_attempts_then_accepted(api, llm, stock, clock, log_repo):
+    clock["now"] = at(8)
+    use(llm, recipe_json(stock, meal="souper"), recipe_json(stock, meal="dejeuner"))
+    api.post(SUGGESTION)
+    (run,) = log_repo.runs
+    assert run["outcome"] == "accepted"
+    assert [a["accepted"] for a in run["attempts"]] == [False, True]
+    assert run["attempts"][0]["errors"][0]["code"] == "wrong_meal_type"
+    assert run["attempts"][0]["raw_output"]
+
+
+def test_journal_rejected(api, llm, stock, log_repo):
+    use(llm, *[recipe_json(stock, meal="dejeuner")] * 3)  # 18 h : souper attendu
+    resp = api.post(SUGGESTION)
+    (run,) = log_repo.runs
+    assert run["mode"] == "suggestion" and run["outcome"] == "rejected" and run["recipe_id"] is None
+    assert run["final_errors"][0]["code"] == "wrong_meal_type"
+    assert resp.json()["error"]["details"]["generation"]["log_id"] == str(run["id"])
+
+
+def test_journal_llm_unavailable(api, llm, stock, log_repo):
+    use(llm, LLMUnavailableError("panne"))
+    resp = api.post(SUGGESTION)
+    (run,) = log_repo.runs
+    assert run["outcome"] == "llm_unavailable" and run["attempts"][0]["raw_output"] is None
+    assert resp.json()["error"]["details"]["generation"]["log_id"] == str(run["id"])
+
+
+def test_journal_save_failed(api, llm, stock, inventory_repo, recipe_repo, log_repo):
+    use(llm, recipe_json(stock))
+    original = recipe_repo.create
+
+    def create_after_change(recipe, ingredients):
+        inventory_repo.rows[str(stock["Oeufs"])]["quantity"] = 1
+        return original(recipe, ingredients)
+
+    recipe_repo.create = create_after_change
+    assert api.post(SUGGESTION).status_code == 422
+    (run,) = log_repo.runs
+    assert run["outcome"] == "save_failed" and run["recipe_id"] is None
+    assert run["final_errors"][0]["code"] == "insufficient_stock"
+
+
+def test_journal_failure_does_not_break_suggestion(api, llm, stock, log_repo, recipe_repo):
+    log_repo.fail = True
+    use(llm, recipe_json(stock))
+    resp = api.post(SUGGESTION)
+    assert resp.status_code == 201
+    assert resp.json()["generation"]["log_id"] is None
+    assert len(recipe_repo.created) == 1
