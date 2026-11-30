@@ -26,6 +26,7 @@ from app.routers import (
     recipes,
     shopping,
     stock,
+    suggestion,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -57,6 +58,7 @@ def create_app(database: Database | None = None) -> FastAPI:
     app.include_router(recipes.router)
     app.include_router(generation.router)
     app.include_router(generation.log_router)
+    app.include_router(suggestion.router)
     app.include_router(stock.router)
     app.include_router(shopping.router)
     app.include_router(ai.router)
