@@ -10,6 +10,7 @@ import pytest
 
 from app.deps import get_generation_log_repo, get_recipe_repo
 from app.errors import AppError
+from app.services.generation.prompts import PROMPT_VERSION
 from app.services.llm.client import LLMUnavailableError
 from app.services.llm.factory import get_llm_client
 from app.services.llm.fake import FakeLLMClient
@@ -271,7 +272,7 @@ def test_journal_accepted_with_recipe(api, llm, stock, log_repo):
     assert run["outcome"] == "accepted" and run["mode"] == "generate"
     assert str(run["recipe_id"]) == body["recipe"]["id"]
     assert run["request"] == {"meal_type": "souper", "available_minutes": 30}
-    assert run["provider"] == "fake" and run["prompt_version"] == "v1"
+    assert run["provider"] == "fake" and run["prompt_version"] == PROMPT_VERSION
     assert [a["accepted"] for a in run["attempts"]] == [True]
     assert body["generation"]["log_id"] == str(run["id"])
 

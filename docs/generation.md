@@ -237,16 +237,16 @@ Remarque issue de la PR #4 (liste d'épicerie) :
       inclus dans `main.py` ; tests : `tests/test_generation_api.py`.
 - [x] `/suggestion` : déclencheur selon l'heure — fait par le membre 4 (`app/routers/suggestion.py`,
       plages à valider par l'équipe, voir « Suggestion selon l'heure »).
-- [ ] Inclure le routeur de suggestion dans `main.py` : `from app.routers import suggestion`, puis
+- [x] Inclure le routeur de suggestion dans `main.py` : `from app.routers import suggestion`, puis
       `app.include_router(suggestion.router)`. Le test `tests/test_generation_suggestion_api.py`
       fonctionne avant comme après (il ne monte le routeur que s'il est absent).
 - [x] Après la fusion de la PR #16 (journal) : `app/routers/suggestion.py` passe le `_Journal` à
       `_run` et `_save` ; les suggestions sont journalisées avec `mode = 'suggestion'` (membre 4).
-- [ ] PR #16, `tests/test_generation_api.py::test_journal_accepted_with_recipe` échouera après
+- [x] PR #16, `tests/test_generation_api.py::test_journal_accepted_with_recipe` échouera après
       fusion : il vérifie `run["prompt_version"] == "v1"` en dur, alors que `PROMPT_VERSION` vaut
       maintenant `"v2"` (règle des aliments `unknown`, voir « Prompt et boucle de régénération »).
       Erreur obtenue : `AssertionError: 'v2' == 'v1'`. Correctif proposé : comparer à la constante,
       `from app.services.generation.prompts import PROMPT_VERSION` puis
       `run["prompt_version"] == PROMPT_VERSION`, pour que le test ne casse plus à chaque version du prompt.
-- [ ] `docs/api-contracts.md`, section 7 : ajouter `POST /recipes/suggestion` (lien vers la section
+- [x] `docs/api-contracts.md`, section 7 : ajouter `POST /recipes/suggestion` (lien vers la section
       ci-dessus) ; l'exemple `"prompt_version": "v1"` est maintenant `"v2"`.
