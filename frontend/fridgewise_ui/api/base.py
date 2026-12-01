@@ -15,6 +15,8 @@ from fridgewise_ui.contracts import (
     ConsumeResult,
     ExtractionResult,
     FromRecipeResult,
+    GenerateRequest,
+    GenerateResponse,
     InventoryItem,
     InventoryItemCreate,
     InventoryItemUpdate,
@@ -28,6 +30,8 @@ from fridgewise_ui.contracts import (
     ShoppingItemCreate,
     ShoppingItemUpdate,
     SignUpRequest,
+    TargetRequest,
+    TargetResponse,
 )
 
 
@@ -77,6 +81,10 @@ class FridgeWiseApi(Protocol):
     def get_recipe(self, recipe_id: str) -> Recipe: ...
     def consume_recipe(self, recipe_id: str) -> ConsumeResult: ...
     def discard_recipe(self, recipe_id: str) -> Recipe: ...
+
+    # --- Génération (section 7, membres 2 et 4) : chaque appel enregistre une recette ---
+    def generate_recipe(self, request: GenerateRequest) -> GenerateResponse: ...
+    def target_dish(self, request: TargetRequest) -> TargetResponse: ...
 
     # --- Liste d'épicerie (section 5) ---
     def list_shopping(self, *, include_checked: bool = True) -> list[ShoppingItem]: ...

@@ -8,6 +8,16 @@ instantané OpenAPI (``tests/contract/openapi.json``), régénéré avec
 
 from fridgewise_ui.contracts.auth import AuthSession, AuthUser, LoginRequest, SignUpRequest
 from fridgewise_ui.contracts.extraction import ExtractedItem, ExtractionResult
+from fridgewise_ui.contracts.generation import (
+    Classification,
+    GenerateRequest,
+    GenerateResponse,
+    GenerationInfo,
+    ShoppingNeed,
+    TargetLine,
+    TargetRequest,
+    TargetResponse,
+)
 from fridgewise_ui.contracts.inventory import (
     CategoryOption,
     ConsumeResult,
@@ -29,10 +39,14 @@ __all__ = [
     "AuthSession",
     "AuthUser",
     "CategoryOption",
+    "Classification",
     "ConsumeResult",
     "ExtractedItem",
     "ExtractionResult",
     "FromRecipeResult",
+    "GenerateRequest",
+    "GenerateResponse",
+    "GenerationInfo",
     "InventoryItem",
     "InventoryItemCreate",
     "InventoryItemUpdate",
@@ -46,5 +60,9 @@ __all__ = [
     "ShoppingItem",
     "ShoppingItemCreate",
     "ShoppingItemUpdate",
+    "ShoppingNeed",
     "SignUpRequest",
+    "TargetLine",
+    "TargetRequest",
+    "TargetResponse",
 ]

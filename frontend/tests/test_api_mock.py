@@ -151,3 +151,60 @@ def test_extraction_simulee_signale_une_ligne_douteuse(api):
     result = api.extract(b"jpeg", "image/jpeg")
     assert any(item.needs_review for item in result.items)
     assert result.warnings
+
+
+# --- Génération simulée ----------------------------------------------------------------
+
+
+def test_generation_enregistre_une_recette_avec_les_aliments_urgents(api):
+    from fridgewise_ui.contracts import GenerateRequest
+
+    result = api.generate_recipe(GenerateRequest(meal_type="souper", available_minutes=15))
+    recipe = result.recipe
+    assert recipe.status == "proposed" and recipe.can_consume
+    assert recipe.prep_minutes <= 15
+    names = [i.name for i in recipe.ingredients]
+    assert "Yogourt grec" not in names  # expiré : jamais proposé
+    assert names[0] == "Épinards"  # le plus urgent d'abord
+    assert api.get_recipe(recipe.id).id == recipe.id
+
+
+def test_generation_respecte_les_exclusions(api):
+    from fridgewise_ui.contracts import GenerateRequest
+
+    api.update_profile(ProfileUpdate(excluded_ingredients=["épinard"]))
+    names = [i.name for i in api.generate_recipe(GenerateRequest()).recipe.ingredients]
+    assert all("pinard" not in n for n in names)
+
+
+def test_generation_impossible_sans_inventaire():
+    from fridgewise_ui.contracts import GenerateRequest
+
+    mock = MockApi(MemoryStore(None), today=TODAY)
+    mock.signup(SignUpRequest(email="vide@test.ca", password="motdepasse1"))
+    with pytest.raises(ApiError) as exc:
+        mock.generate_recipe(GenerateRequest())
+    assert exc.value.code == "generation_failed"
+
+
+def test_plat_cible_incomplet_n_enregistre_rien(api):
+    from fridgewise_ui.contracts import TargetRequest
+
+    before = len(api.list_recipes())
+    result = api.target_dish(TargetRequest(dish="Pâtes à la crème"))
+    assert not result.complete and result.recipe is None
+    assert {line.name for line in result.classification.missing_required} == {
+        "Pâtes",
+        "Crème 35 %",
+    }
+    assert result.classification.missing_optional[0].substitute == "Cheddar"
+    assert len(api.list_recipes()) == before
+
+
+def test_plat_cible_complet_enregistre_la_recette(api):
+    from fridgewise_ui.contracts import TargetRequest
+
+    result = api.target_dish(TargetRequest(dish="omelette"))
+    assert result.complete and result.recipe is not None
+    assert result.classification.available[0].name == "Œufs"
+    assert result.recipe.status == "proposed"
