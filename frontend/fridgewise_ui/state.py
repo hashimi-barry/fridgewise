@@ -22,7 +22,9 @@ from fridgewise_ui.contracts.auth import AuthSession
 # --- Clés de session (source unique) ---------------------------------------
 AUTH = "auth"  # AuthSession | None
 PENDING_EXTRACTION = "pending_extraction"  # produits extraits en attente de confirmation
-CURRENT_RECIPE = "current_recipe"  # recette ouverte dans la vue Recette
+CURRENT_RECIPE = "current_recipe"  # identifiant de la recette ouverte dans la vue Recette
+RECIPE_TRACE = "recipe_trace"  # (id de recette, GenerationInfo) de la dernière génération
+TARGET_RESULT = "target_result"  # dernier résultat du plat ciblé et articles déjà ajoutés
 FLASH = "flash"  # (niveau, message) affiché une fois à l'écran suivant
 FORM_ERRORS = "form_errors"  # messages d'erreur du dernier formulaire envoyé
 OPEN_DIALOG = "open_dialog"  # (type, id) de la fenêtre ouverte, ou None
@@ -35,6 +37,8 @@ _DEFAULTS: dict[str, Any] = {
     AUTH: None,
     PENDING_EXTRACTION: None,
     CURRENT_RECIPE: None,
+    RECIPE_TRACE: None,
+    TARGET_RESULT: None,
     FLASH: None,
     FORM_ERRORS: (),
     OPEN_DIALOG: None,
@@ -89,6 +93,12 @@ def pop_flash(state: MutableMapping[str, Any] | None = None) -> tuple[FlashLevel
     value = store.get(FLASH)
     store[FLASH] = None
     return value if isinstance(value, tuple) and len(value) == 2 else None
+
+
+def open_recipe(recipe_id: str, trace: Any = None) -> None:
+    """Recette à afficher dans la vue Recette, avec la trace de sa génération si connue."""
+    st.session_state[CURRENT_RECIPE] = recipe_id
+    st.session_state[RECIPE_TRACE] = (recipe_id, trace) if trace is not None else None
 
 
 def open_dialog(kind: str, target: str | None = None) -> None:
