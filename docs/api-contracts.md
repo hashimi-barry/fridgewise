@@ -304,7 +304,7 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 
 - Authentification requise (jeton habituel). L'image est vérifiée sur son **contenu** (JPEG, PNG ou WebP), pas sur l'en-tête envoyé, puis traitée en mémoire et **jamais conservée**.
 - Le service **ne devine pas** : une quantité, une unité ou une date illisible vaut `null` (le frontend affiche alors la ligne « à vérifier »), avec un avertissement dans `warnings`. `quantity`/`unit` sont déjà en unités canoniques (`g`, `ml`, `unit`).
-- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`, et l'estimation FoodKeeper se fait à l'enregistrement (`/inventory/confirm`, membre 2).
+- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`, et l'estimation par catégorie (FoodKeeper) se fait à l'enregistrement, dans `POST /inventory/batch`, qui la marque `expiry_is_estimated: true` (membre 2).
 - Au plus 50 produits (limite de `/inventory/batch`).
 
 | Cas | Statut | `error.code` |
