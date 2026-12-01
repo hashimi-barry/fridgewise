@@ -77,7 +77,11 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/home:",
         "Accueil",
         7,
-        ("POST /api/v1/recipes/generate (membre 4, à définir)", "GET /api/v1/inventory"),
+        (
+            "GET /api/v1/inventory",
+            "GET /api/v1/shopping-list",
+            "POST /api/v1/recipes/suggestion (PR #21, en attente)",
+        ),
         default=True,
     ),
     # --- Inventaire -----------------------------------------------------------
@@ -97,7 +101,7 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/add_a_photo:",
         "Inventaire",
         5,
-        ("POST /api/v1/ai/extract (membre 3, proposé)",),
+        ("POST /api/v1/ai/extract",),
     ),
     PageSpec(
         "confirm_extraction.py",
@@ -117,7 +121,12 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/restaurant:",
         "Cuisine",
         8,
-        ("POST /api/v1/recipes/generate (membre 4, à définir)", "GET /api/v1/profile"),
+        (
+            "POST /api/v1/recipes/generate",
+            "GET /api/v1/inventory",
+            "GET /api/v1/profile",
+            "GET /api/v1/recipes",
+        ),
     ),
     PageSpec(
         "target_dish.py",
@@ -126,7 +135,11 @@ PAGES: tuple[PageSpec, ...] = (
         ":material/search:",
         "Cuisine",
         9,
-        ("POST /api/v1/recipes/generate (membre 4, à définir)",),
+        (
+            "POST /api/v1/recipes/target",
+            "POST /api/v1/shopping-list",
+            "POST /api/v1/shopping-list/from-recipe/{id}",
+        ),
     ),
     PageSpec(
         "recipe.py",
@@ -139,7 +152,7 @@ PAGES: tuple[PageSpec, ...] = (
             "GET /api/v1/recipes/{id}",
             "POST /api/v1/recipes/{id}/consume",
             "POST /api/v1/recipes/{id}/discard",
-            "Note 1 à 5 : endpoint à ajouter",
+            "POST /api/v1/shopping-list/from-recipe/{id}",
         ),
         hidden=True,
     ),

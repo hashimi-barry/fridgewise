@@ -23,6 +23,8 @@ from fridgewise_ui.contracts import (
     ConsumeResult,
     ExtractionResult,
     FromRecipeResult,
+    GenerateRequest,
+    GenerateResponse,
     InventoryItem,
     InventoryItemCreate,
     InventoryItemUpdate,
@@ -36,10 +38,15 @@ from fridgewise_ui.contracts import (
     ShoppingItemCreate,
     ShoppingItemUpdate,
     SignUpRequest,
+    TargetRequest,
+    TargetResponse,
 )
+from fridgewise_ui.contracts.generation import AttemptOut, GenerationInfo
+from fridgewise_ui.text import strip_accents
 
 EXPIRING_SOON_DAYS = 3
 MAX_BATCH = 50
+MOCK_PROVIDER = "mock"
 
 # Compte de démo identique à database/seed.sql du backend (données locales publiques).
 DEMO_EMAIL = "demo@fridgewise.dev"
@@ -93,6 +100,34 @@ def normalize_quantity(quantity: float, unit: str) -> tuple[float, str]:
         )
     canonical, factor = _UNIT_ALIASES[key]
     return round(quantity * factor, 2), canonical
+
+
+def _fold(text: str) -> str:
+    """« Œufs » → « oeufs » : comparaison sans accents ni casse."""
+    return strip_accents(text.replace("œ", "oe").replace("Œ", "Oe")).lower()
+
+
+_MEAL_TITLES = {
+    "dejeuner": "Déjeuner",
+    "diner": "Assiette du midi",
+    "souper": "Poêlée du soir",
+    "collation": "Collation",
+}
+
+# Plats connus du backend simulé pour /recipes/target :
+# (nom affiché, mot-clé cherché dans l'inventaire, quantité, unité, obligatoire, substitut)
+_TARGET_DISHES: dict[str, tuple[tuple[str, str, float, str, bool, str | None], ...]] = {
+    "omelette": (
+        ("Œufs", "oeuf", 4, "unit", True, None),
+        ("Épinards", "epinard", 100, "g", False, "Poivron"),
+        ("Fromage râpé", "fromage", 30, "g", False, None),
+    ),
+    "pates": (
+        ("Pâtes", "pate", 200, "g", True, None),
+        ("Crème 35 %", "creme", 200, "ml", True, None),
+        ("Parmesan", "parmesan", 30, "g", False, "Cheddar"),
+    ),
+}
 
 
 class MockApi:
@@ -292,7 +327,7 @@ class MockApi:
         self._find(table, item_id)
         del table[item_id]
 
-    # --- Extraction (proposition, membre 3) ----------------------------------------------
+    # --- Extraction simulée (membre 3) ----------------------------------------------
 
     def extract(self, image: bytes, mime_type: str) -> ExtractionResult:
         self._user()
@@ -304,12 +339,11 @@ class MockApi:
                 "items": [
                     {"name": "Yogourt grec", "quantity": 750, "unit": "g",
                      "category": "produits_laitiers", "expiry_date": soon,
-                     "expiry_is_estimated": True, "confidence": 0.92},
+                     "expiry_is_estimated": False, "confidence": 0.92},
                     {"name": "Bananes", "quantity": 6, "unit": "unit", "category": "fruits",
-                     "expiry_is_estimated": True, "confidence": 0.81},
+                     "confidence": 0.81},
                     {"name": "Pain de blé", "quantity": None, "unit": None,
-                     "category": "boulangerie", "expiry_is_estimated": True,
-                     "confidence": 0.48},
+                     "category": "boulangerie", "confidence": 0.48},
                 ],
                 "warnings": ["Quantité illisible pour « Pain de blé »"],
             }
@@ -390,6 +424,142 @@ class MockApi:
             raise ApiError(409, "conflict", "Cette recette n'est plus proposée.")
         raw["status"] = "discarded"
         return self._to_recipe(user_id, raw)
+
+    # --- Génération (membres 2 et 4) -------------------------------------------------
+
+    @staticmethod
+    def _trace() -> GenerationInfo:
+        return GenerationInfo(
+            provider=MOCK_PROVIDER,
+            prompt_version="mock",
+            attempts=[AttemptOut(attempt=1, raw_output=None, accepted=True, errors=[])],
+            log_id=None,
+        )
+
+    def _time_limit(self, user_id: str, available: int | None) -> int | None:
+        """min(temps disponible, temps maximal du profil), comme le backend."""
+        limits = [m for m in (available, self._profiles[user_id]["max_prep_minutes"]) if m]
+        return min(limits) if limits else None
+
+    def _usable_stock(self, user_id: str) -> list[dict[str, Any]]:
+        """Lots non expirés, sans ingrédient exclu, les plus urgents d'abord."""
+        excluded = [_fold(x) for x in self._profiles[user_id]["excluded_ingredients"]]
+        items = [
+            i for i in self.list_inventory()
+            if i.expiry_status != "expired" and not any(x in _fold(i.name) for x in excluded)
+        ]  # fmt: skip
+        return [self._items[user_id][i.id] for i in items]
+
+    def _save_recipe(
+        self, user_id: str, title: str, minutes: int | None, ingredients: list[dict[str, Any]]
+    ) -> Recipe:
+        recipe_id = _new_id()
+        names = ", ".join(i["name"].lower() for i in ingredients[:3])
+        self._recipes[user_id][recipe_id] = {
+            "id": recipe_id,
+            "title": title,
+            "servings": self._profiles[user_id]["household_size"],
+            "prep_minutes": minutes,
+            "instructions": [
+                f"Préparer les ingrédients : {names}.",
+                "Cuire à feu moyen en remuant, 10 minutes environ.",
+                "Assaisonner, goûter et servir aussitôt.",
+            ],
+            "status": "proposed",
+            "created_at": _now(),
+            "consumed_at": None,
+            "ingredients": [{"id": _new_id(), "position": n, **ing}
+                            for n, ing in enumerate(ingredients)],
+        }  # fmt: skip
+        return self._to_recipe(user_id, self._recipes[user_id][recipe_id])
+
+    def generate_recipe(self, request: GenerateRequest) -> GenerateResponse:
+        user_id = self._user()
+        stock = self._usable_stock(user_id)[:3]
+        if not stock:
+            raise ApiError(
+                422,
+                "generation_failed",
+                "Aucune recette valide n'a pu être générée avec votre inventaire",
+            )
+        limit = self._time_limit(user_id, request.available_minutes)
+        ingredients = [
+            {"name": lot["name"], "quantity": round(lot["quantity"] / 2, 2) or lot["quantity"],
+             "unit": lot["unit"], "inventory_item_id": lot["id"]}
+            for lot in stock
+        ]  # fmt: skip
+        base = _MEAL_TITLES.get(request.meal_type or "", "Recette du frigo")
+        title = f"{base} : {stock[0]['name'].lower()}"
+        recipe = self._save_recipe(user_id, title, min(limit or 20, 20), ingredients)
+        return GenerateResponse(
+            recipe=recipe, meal_type=request.meal_type, generation=self._trace()
+        )
+
+    def target_dish(self, request: TargetRequest) -> TargetResponse:
+        user_id = self._user()
+        dish = request.dish.strip()
+        if not dish:
+            raise ApiError(422, "validation_error", "Indiquez le plat souhaité.")
+        stock = self._usable_stock(user_id)
+        folded = _fold(dish)
+        template = next((t for key, t in _TARGET_DISHES.items() if key in folded), None)
+        if template is None:  # plat inconnu : on cuisine avec les deux lots les plus urgents
+            template = tuple(
+                (lot["name"], _fold(lot["name"]), round(lot["quantity"] / 2, 2) or lot["quantity"],
+                 lot["unit"], True, None)
+                for lot in stock[:2]
+            )  # fmt: skip
+        if not template:
+            raise ApiError(
+                422,
+                "generation_failed",
+                "Aucune recette valide n'a pu être générée avec votre inventaire",
+            )
+
+        available, required, optional = [], [], []
+        for name, keyword, quantity, unit, mandatory, substitute in template:
+            lot = next(
+                (lot for lot in stock
+                 if keyword in _fold(lot["name"]) and lot["unit"] == unit
+                 and lot["quantity"] >= quantity),
+                None,
+            )  # fmt: skip
+            line = {
+                "name": name,
+                "quantity": float(quantity),
+                "unit": unit,
+                "inventory_item_id": lot["id"] if lot else None,
+                "substitute": substitute,
+            }
+            if lot:
+                available.append(line)
+            elif mandatory:
+                required.append(line)
+            else:
+                optional.append(line)
+
+        shopping = [{"name": n["name"], "quantity": n["quantity"], "unit": n["unit"]}
+                    for n in (*required, *optional)]  # fmt: skip
+        complete = not required
+        recipe = None
+        if complete:
+            ingredients = [
+                {k: line[k] for k in ("name", "quantity", "unit", "inventory_item_id")}
+                for line in (*available, *optional)
+            ]
+            limit = self._time_limit(user_id, request.available_minutes)
+            recipe = self._save_recipe(user_id, dish[:1].upper() + dish[1:], min(limit or 25, 25),
+                                       ingredients)  # fmt: skip
+        return TargetResponse.model_validate(
+            {
+                "complete": complete,
+                "recipe": recipe,
+                "classification": {"available": available, "missing_required": required,
+                                   "missing_optional": optional},
+                "shopping_list": shopping,
+                "generation": self._trace(),
+            }
+        )  # fmt: skip
 
     # --- Liste d'épicerie -------------------------------------------------------------
 

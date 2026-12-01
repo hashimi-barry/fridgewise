@@ -15,6 +15,7 @@ import pytest
 from fridgewise_ui import contracts as c
 from fridgewise_ui.contracts.auth import SignUpResponse
 from fridgewise_ui.contracts.common import CATEGORIES, UNITS
+from fridgewise_ui.contracts.generation import MEAL_TYPES, AttemptOut
 from fridgewise_ui.contracts.inventory import ConsumedLine
 
 SNAPSHOT = json.loads(
@@ -37,6 +38,15 @@ RESPONSES = {
     c.RecipeSummary: "RecipeSummary",
     c.ShoppingItem: "ShoppingItem",
     c.FromRecipeResult: "FromRecipeResult",
+    c.ExtractedItem: "ExtractedItem",
+    c.ExtractionResult: "ExtractionResult",
+    AttemptOut: "AttemptOut",
+    c.GenerationInfo: "GenerationInfo",
+    c.GenerateResponse: "GenerateResponse",
+    c.TargetLine: "TargetLine",
+    c.Classification: "Classification",
+    c.ShoppingNeed: "ShoppingNeed",
+    c.TargetResponse: "TargetResponse",
 }
 REQUESTS = {
     c.SignUpRequest: "SignUpRequest",
@@ -47,9 +57,11 @@ REQUESTS = {
     c.ShoppingItemCreate: "ShoppingItemCreate",
     c.ShoppingItemUpdate: "ShoppingItemUpdate",
     c.PurchaseRequest: "PurchaseRequest",
+    c.GenerateRequest: "GenerateRequest",
+    c.TargetRequest: "TargetRequest",
 }
 
-# Routes appelées par HttpApi (hors /ai/extract, encore une proposition du membre 3).
+# Routes appelées par HttpApi.
 ENDPOINTS = [
     ("get", "/health"),
     ("post", "/api/v1/auth/signup"),
@@ -69,6 +81,9 @@ ENDPOINTS = [
     ("get", "/api/v1/recipes/{recipe_id}"),
     ("post", "/api/v1/recipes/{recipe_id}/consume"),
     ("post", "/api/v1/recipes/{recipe_id}/discard"),
+    ("post", "/api/v1/recipes/generate"),
+    ("post", "/api/v1/recipes/target"),
+    ("post", "/api/v1/ai/extract"),
     ("get", "/api/v1/shopping-list"),
     ("post", "/api/v1/shopping-list"),
     ("post", "/api/v1/shopping-list/from-recipe/{recipe_id}"),
@@ -108,6 +123,10 @@ def test_unites_identiques():
 
 def test_categories_identiques():
     assert set(CATEGORIES) == set(SCHEMAS["Category"]["enum"])
+
+
+def test_types_de_repas_identiques():
+    assert set(MEAL_TYPES) == set(SCHEMAS["MealType"]["enum"])
 
 
 def test_statuts_de_recette_identiques():
@@ -161,3 +180,41 @@ def test_extraction_signale_les_lignes_a_verifier():
     assert c.ExtractedItem(name="Pain", confidence=0.4, quantity=1, unit="unit").needs_review
     assert c.ExtractedItem(name="Pain", confidence=0.95).needs_review  # quantité absente
     assert not c.ExtractedItem(name="Pain", confidence=0.95, quantity=1, unit="unit").needs_review
+
+
+# --- Génération (section 7) ------------------------------------------------------------
+
+
+def test_exemple_target_incomplet_du_contrat():
+    response = c.TargetResponse.model_validate(
+        {
+            "complete": False, "recipe": None,
+            "classification": {
+                "available": [],
+                "missing_required": [{"name": "Crème 35 %", "quantity": 200.0, "unit": "ml",
+                                      "inventory_item_id": None, "substitute": None}],
+                "missing_optional": [],
+            },
+            "shopping_list": [{"name": "Crème 35 %", "quantity": 200.0, "unit": "ml"}],
+            "generation": {"provider": "fake", "prompt_version": "v1", "log_id": None,
+                           "attempts": [{"attempt": 1, "raw_output": "{}", "accepted": True,
+                                         "errors": []}]},
+        }
+    )  # fmt: skip
+    assert not response.complete and response.recipe is None
+    assert response.classification.missing_required[0].name == "Crème 35 %"
+
+
+def test_demande_de_plat_vide_refusee_avant_l_envoi():
+    with pytest.raises(ValueError):
+        c.TargetRequest(dish="   ")
+
+
+def test_demande_de_generation_ne_contient_que_les_champs_choisis():
+    assert c.GenerateRequest().payload() == {}
+    assert c.GenerateRequest(meal_type="souper", available_minutes=30).payload() == {
+        "meal_type": "souper",
+        "available_minutes": 30,
+    }
+    with pytest.raises(ValueError):
+        c.GenerateRequest(meal_type="brunch")

@@ -1,6 +1,47 @@
 {
  "components": {
   "schemas": {
+   "AttemptOut": {
+    "properties": {
+     "accepted": {
+      "title": "Accepted",
+      "type": "boolean"
+     },
+     "attempt": {
+      "title": "Attempt",
+      "type": "integer"
+     },
+     "errors": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "raw_output": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Raw Output"
+     }
+    },
+    "required": [
+     "attempt",
+     "raw_output",
+     "accepted",
+     "errors"
+    ],
+    "title": "AttemptOut",
+    "type": "object"
+   },
    "AuthSession": {
     "properties": {
      "access_token": {
@@ -58,6 +99,20 @@
     "title": "AuthUser",
     "type": "object"
    },
+   "Body_extract_api_v1_ai_extract_post": {
+    "properties": {
+     "image": {
+      "contentMediaType": "application/octet-stream",
+      "title": "Image",
+      "type": "string"
+     }
+    },
+    "required": [
+     "image"
+    ],
+    "title": "Body_extract_api_v1_ai_extract_post",
+    "type": "object"
+   },
    "Category": {
     "enum": [
      "fruits",
@@ -93,6 +148,38 @@
      "label"
     ],
     "title": "CategoryOut",
+    "type": "object"
+   },
+   "Classification": {
+    "properties": {
+     "available": {
+      "items": {
+       "$ref": "#/components/schemas/TargetLine"
+      },
+      "title": "Available",
+      "type": "array"
+     },
+     "missing_optional": {
+      "items": {
+       "$ref": "#/components/schemas/TargetLine"
+      },
+      "title": "Missing Optional",
+      "type": "array"
+     },
+     "missing_required": {
+      "items": {
+       "$ref": "#/components/schemas/TargetLine"
+      },
+      "title": "Missing Required",
+      "type": "array"
+     }
+    },
+    "required": [
+     "available",
+     "missing_required",
+     "missing_optional"
+    ],
+    "title": "Classification",
     "type": "object"
    },
    "ConsumeResult": {
@@ -150,6 +237,109 @@
     "title": "ConsumedLine",
     "type": "object"
    },
+   "ExtractedItem": {
+    "properties": {
+     "category": {
+      "$ref": "#/components/schemas/Category",
+      "default": "autre"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "expiry_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Seulement si elle est visible sur la photo",
+      "title": "Expiry Date"
+     },
+     "expiry_is_estimated": {
+      "default": false,
+      "title": "Expiry Is Estimated",
+      "type": "boolean"
+     },
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Dans l'unité canonique ; null si illisible",
+      "title": "Quantity"
+     },
+     "source": {
+      "default": "photo",
+      "title": "Source",
+      "type": "string"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Unit"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "g, ml ou unit ; null si illisible"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ExtractedItem",
+    "type": "object"
+   },
+   "ExtractionResult": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ExtractedItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "warnings": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "ExtractionResult",
+    "type": "object"
+   },
    "FromRecipeResult": {
     "properties": {
      "items": {
@@ -170,6 +360,287 @@
      "items"
     ],
     "title": "FromRecipeResult",
+    "type": "object"
+   },
+   "GenerateRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "available_minutes": {
+      "anyOf": [
+       {
+        "maximum": 1440.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Temps disponible maintenant ; la limite appliquée est min(ceci, temps max du profil)",
+      "title": "Available Minutes"
+     },
+     "meal_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MealType"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "dejeuner (matin), diner (midi), souper, collation"
+     }
+    },
+    "title": "GenerateRequest",
+    "type": "object"
+   },
+   "GenerateResponse": {
+    "properties": {
+     "generation": {
+      "$ref": "#/components/schemas/GenerationInfo"
+     },
+     "meal_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MealType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "recipe": {
+      "$ref": "#/components/schemas/Recipe"
+     }
+    },
+    "required": [
+     "recipe",
+     "meal_type",
+     "generation"
+    ],
+    "title": "GenerateResponse",
+    "type": "object"
+   },
+   "GenerationInfo": {
+    "description": "Trace de la génération, à afficher en démo. Enregistrée dans le journal (livrable 7).",
+    "properties": {
+     "attempts": {
+      "items": {
+       "$ref": "#/components/schemas/AttemptOut"
+      },
+      "title": "Attempts",
+      "type": "array"
+     },
+     "log_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Entrée du journal (GET /generations/{id}) ; null si l'écriture du journal a échoué",
+      "title": "Log Id"
+     },
+     "prompt_version": {
+      "title": "Prompt Version",
+      "type": "string"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     }
+    },
+    "required": [
+     "provider",
+     "prompt_version",
+     "attempts"
+    ],
+    "title": "GenerationInfo",
+    "type": "object"
+   },
+   "GenerationRun": {
+    "properties": {
+     "attempt_count": {
+      "title": "Attempt Count",
+      "type": "integer"
+     },
+     "attempts": {
+      "items": {
+       "$ref": "#/components/schemas/AttemptOut"
+      },
+      "title": "Attempts",
+      "type": "array"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "final_errors": {
+      "description": "Erreurs qui ont arrêté la demande (vide si acceptée)",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Final Errors",
+      "type": "array"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "mode": {
+      "enum": [
+       "generate",
+       "suggestion",
+       "target"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "outcome": {
+      "description": "accepted, rejected (aucune tentative valide), llm_unavailable, save_failed (recette valide refusée à l'enregistrement)",
+      "enum": [
+       "accepted",
+       "rejected",
+       "llm_unavailable",
+       "save_failed"
+      ],
+      "title": "Outcome",
+      "type": "string"
+     },
+     "prompt_version": {
+      "title": "Prompt Version",
+      "type": "string"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     },
+     "recipe_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recipe Id"
+     },
+     "request": {
+      "additionalProperties": true,
+      "description": "Paramètres de la demande : meal_type, available_minutes, dish",
+      "title": "Request",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id",
+     "mode",
+     "request",
+     "provider",
+     "prompt_version",
+     "outcome",
+     "recipe_id",
+     "final_errors",
+     "attempt_count",
+     "created_at",
+     "attempts"
+    ],
+    "title": "GenerationRun",
+    "type": "object"
+   },
+   "GenerationRunSummary": {
+    "properties": {
+     "attempt_count": {
+      "title": "Attempt Count",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "final_errors": {
+      "description": "Erreurs qui ont arrêté la demande (vide si acceptée)",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Final Errors",
+      "type": "array"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "mode": {
+      "enum": [
+       "generate",
+       "suggestion",
+       "target"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "outcome": {
+      "description": "accepted, rejected (aucune tentative valide), llm_unavailable, save_failed (recette valide refusée à l'enregistrement)",
+      "enum": [
+       "accepted",
+       "rejected",
+       "llm_unavailable",
+       "save_failed"
+      ],
+      "title": "Outcome",
+      "type": "string"
+     },
+     "prompt_version": {
+      "title": "Prompt Version",
+      "type": "string"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     },
+     "recipe_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recipe Id"
+     },
+     "request": {
+      "additionalProperties": true,
+      "description": "Paramètres de la demande : meal_type, available_minutes, dish",
+      "title": "Request",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id",
+     "mode",
+     "request",
+     "provider",
+     "prompt_version",
+     "outcome",
+     "recipe_id",
+     "final_errors",
+     "attempt_count",
+     "created_at"
+    ],
+    "title": "GenerationRunSummary",
     "type": "object"
    },
    "HTTPValidationError": {
@@ -484,6 +955,16 @@
     ],
     "title": "LoginRequest",
     "type": "object"
+   },
+   "MealType": {
+    "enum": [
+     "dejeuner",
+     "diner",
+     "souper",
+     "collation"
+    ],
+    "title": "MealType",
+    "type": "string"
    },
    "Profile": {
     "properties": {
@@ -1249,6 +1730,29 @@
     "title": "ShoppingItemUpdate",
     "type": "object"
    },
+   "ShoppingNeed": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "title": "Quantity",
+      "type": "number"
+     },
+     "unit": {
+      "title": "Unit",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "quantity",
+     "unit"
+    ],
+    "title": "ShoppingNeed",
+    "type": "object"
+   },
    "SignUpRequest": {
     "additionalProperties": false,
     "properties": {
@@ -1309,6 +1813,145 @@
      "email_confirmation_required"
     ],
     "title": "SignUpResponse",
+    "type": "object"
+   },
+   "TargetLine": {
+    "properties": {
+     "inventory_item_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Inventory Item Id"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "substitute": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Substitute"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     }
+    },
+    "required": [
+     "name",
+     "quantity",
+     "unit",
+     "inventory_item_id",
+     "substitute"
+    ],
+    "title": "TargetLine",
+    "type": "object"
+   },
+   "TargetRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "available_minutes": {
+      "anyOf": [
+       {
+        "maximum": 1440.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Temps disponible maintenant ; la limite appliquée est min(ceci, temps max du profil)",
+      "title": "Available Minutes"
+     },
+     "dish": {
+      "description": "Plat voulu (texte de l'utilisateur, traité comme une donnée)",
+      "examples": [
+       "Pâtes à la crème"
+      ],
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Dish",
+      "type": "string"
+     }
+    },
+    "required": [
+     "dish"
+    ],
+    "title": "TargetRequest",
+    "type": "object"
+   },
+   "TargetResponse": {
+    "properties": {
+     "classification": {
+      "$ref": "#/components/schemas/Classification"
+     },
+     "complete": {
+      "description": "Aucun ingrédient obligatoire ne manque : la recette est enregistrée",
+      "title": "Complete",
+      "type": "boolean"
+     },
+     "generation": {
+      "$ref": "#/components/schemas/GenerationInfo"
+     },
+     "recipe": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Recipe"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Recette enregistrée si complete, sinon null"
+     },
+     "shopping_list": {
+      "description": "Affichage seulement. Si complete : POST /shopping-list/from-recipe/{recipe.id} ; sinon ajout article par article (POST /shopping-list)",
+      "items": {
+       "$ref": "#/components/schemas/ShoppingNeed"
+      },
+      "title": "Shopping List",
+      "type": "array"
+     }
+    },
+    "required": [
+     "complete",
+     "recipe",
+     "classification",
+     "shopping_list",
+     "generation"
+    ],
+    "title": "TargetResponse",
     "type": "object"
    },
    "Unit": {
@@ -1374,6 +2017,53 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/v1/ai/extract": {
+   "post": {
+    "description": "Photo (JPEG, PNG ou WebP, 5 Mo max.) -> produits proposés, avec avertissements.\n\nFonction synchrone (def) : FastAPI l'exécute dans un thread, donc l'appel bloquant au\nfournisseur de vision ne fige pas le serveur.",
+    "operationId": "extract_api_v1_ai_extract_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_extract_api_v1_ai_extract_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExtractionResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Extract",
+    "tags": [
+     "ai"
+    ]
+   }
+  },
   "/api/v1/auth/login": {
    "post": {
     "operationId": "login_api_v1_auth_login_post",
@@ -1582,6 +2272,110 @@
     "summary": "List Categories",
     "tags": [
      "categories"
+    ]
+   }
+  },
+  "/api/v1/generations": {
+   "get": {
+    "description": "Demandes de génération de l'utilisateur, les plus récentes d'abord (sans les sorties brutes).",
+    "operationId": "list_generations_api_v1_generations_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/GenerationRunSummary"
+         },
+         "title": "Response List Generations Api V1 Generations Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Generations",
+    "tags": [
+     "generation"
+    ]
+   }
+  },
+  "/api/v1/generations/{run_id}": {
+   "get": {
+    "description": "Une demande avec toutes ses tentatives : sortie brute du LLM, erreurs du validateur.",
+    "operationId": "get_generation_api_v1_generations__run_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Run Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GenerationRun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Generation",
+    "tags": [
+     "generation"
     ]
    }
   },
@@ -2088,6 +2882,100 @@
     "summary": "Create Recipe",
     "tags": [
      "recipes"
+    ]
+   }
+  },
+  "/api/v1/recipes/generate": {
+   "post": {
+    "description": "Génère une recette avec ce qu'il y a dans l'inventaire et l'enregistre (statut `proposed`).\n\nAucun ingrédient obligatoire ne peut manquer. Les aliments qui périment bientôt sont\nprioritaires ; exclusions, préférences et temps du profil sont respectés.\nEnsuite : `POST /recipes/{id}/consume` ou `/discard`, et éventuellement\n`POST /shopping-list/from-recipe/{id}` pour les ingrédients facultatifs manquants.\nChaque appel est consigné dans le journal (`GET /generations`).",
+    "operationId": "generate_api_v1_recipes_generate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GenerateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GenerateResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Generate",
+    "tags": [
+     "generation"
+    ]
+   }
+  },
+  "/api/v1/recipes/target": {
+   "post": {
+    "description": "L'utilisateur choisit un plat : qu'a-t-il déjà, que lui manque-t-il ?\n\n- `complete: true` : rien d'obligatoire ne manque, la recette est enregistrée (`recipe`).\n- `complete: false` : rien n'est enregistré ; `classification` et `shopping_list`\n  sont à afficher. Les articles s'ajoutent un par un (`POST /shopping-list`).\nChaque appel est consigné dans le journal (`GET /generations`).",
+    "operationId": "target_api_v1_recipes_target_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TargetRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TargetResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Target",
+    "tags": [
+     "generation"
     ]
    }
   },

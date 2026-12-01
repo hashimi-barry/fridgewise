@@ -21,6 +21,7 @@ from fridgewise_ui.design.tokens import (
     format_quantity,
 )
 from fridgewise_ui.navigation import get_spec
+from fridgewise_ui.recipes import attempt_lines, generation_hint, trace_summary
 from fridgewise_ui.text import escape_md
 
 _KEY_SAFE = re.compile(r"[^a-zA-Z0-9_-]")
@@ -187,6 +188,29 @@ def handle_api_error(error) -> None:
         set_flash("warning", "Votre session a expiré. Reconnectez-vous pour continuer.")
         st.rerun()
     show_api_error(error)
+
+
+def show_generation_error(error) -> None:
+    """Erreur d'une génération : message du backend, puis un conseil selon le code.
+
+    Jamais de nouvel essai automatique : l'utilisateur relance lui-même.
+    """
+    handle_api_error(error)
+    hint = generation_hint(error.code)
+    if hint:
+        st.caption(f":material/lightbulb: {escape_md(hint)}")
+
+
+def generation_trace(info) -> None:
+    """Volet repliable : comment le LLM a produit la réponse (démo, livrable 7)."""
+    with st.expander("Comment l'IA a produit cette réponse", icon=":material/insights:"):
+        st.caption(escape_md(trace_summary(info)))
+        for line in attempt_lines(info):
+            st.markdown(f"- {escape_md(line)}")
+        st.caption(
+            "Le LLM propose, le logiciel vérifie : chaque tentative passe par le "
+            "validateur du backend avant d'être acceptée."
+        )
 
 
 _FLASH_ICONS = {

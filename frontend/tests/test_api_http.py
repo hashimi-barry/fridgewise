@@ -203,3 +203,81 @@ def test_deconnexion_vide_la_session_meme_si_le_backend_echoue():
     api.logout()
     assert store.cleared
     assert json.loads(seen[0].content) == {"refresh_token": "jeton-refresh"}
+
+
+# --- Génération (membres 2 et 4) --------------------------------------------------------
+
+RECIPE = {
+    "id": "bbbbbbbb-0000-0000-0000-000000000001", "title": "Omelette", "servings": 2,
+    "prep_minutes": 15, "instructions": ["Battre les œufs."], "status": "proposed",
+    "created_at": "2026-12-01T12:00:00Z", "consumed_at": None, "missing_count": 0,
+    "can_consume": True,
+    "ingredients": [{"id": "cccccccc-0000-0000-0000-000000000001", "position": 0,
+                     "name": "Œufs", "quantity": 4.0, "unit": "unit",
+                     "inventory_item_id": "aaaaaaaa-0000-0000-0000-000000000002",
+                     "is_missing": False, "available_quantity": 12.0}],
+}  # fmt: skip
+TRACE = {
+    "provider": "fake", "prompt_version": "v1", "log_id": None,
+    "attempts": [{"attempt": 1, "raw_output": "{}", "accepted": True, "errors": []}],
+}  # fmt: skip
+
+
+def test_generation_envoie_seulement_les_choix_de_l_utilisateur():
+    api, _, seen = _api(
+        lambda r: httpx.Response(
+            201, json={"recipe": RECIPE, "meal_type": "souper", "generation": TRACE}
+        )
+    )
+    from fridgewise_ui.contracts import GenerateRequest
+
+    result = api.generate_recipe(GenerateRequest(meal_type="souper"))
+    assert result.recipe.title == "Omelette"
+    assert seen[0].url.path == "/api/v1/recipes/generate"
+    assert json.loads(seen[0].content) == {"meal_type": "souper"}
+
+
+def test_echec_de_generation_traduit_sans_nouvel_essai():
+    api, _, seen = _api(
+        lambda r: _error(422, "generation_failed", "Aucune recette valide n'a pu être générée")
+    )
+    from fridgewise_ui.contracts import GenerateRequest
+
+    with pytest.raises(ApiError) as exc:
+        api.generate_recipe(GenerateRequest())
+    assert exc.value.code == "generation_failed"
+    assert len(seen) == 1  # aucun nouvel essai automatique
+
+
+def test_delai_depasse_pendant_la_generation_sans_nouvel_essai():
+    seen = []
+
+    def slow(request):
+        seen.append(request)
+        raise httpx.ReadTimeout("trop long")
+
+    api, _, _ = _api(slow)
+    from fridgewise_ui.contracts import TargetRequest
+
+    with pytest.raises(ApiError) as exc:
+        api.target_dish(TargetRequest(dish="Pâtes à la crème"))
+    assert exc.value.code == "timeout"
+    assert len(seen) == 1
+
+
+def test_plat_cible_incomplet():
+    body = {
+        "complete": False, "recipe": None,
+        "classification": {"available": [], "missing_optional": [],
+                           "missing_required": [{"name": "Crème", "quantity": 200.0,
+                                                 "unit": "ml", "inventory_item_id": None,
+                                                 "substitute": None}]},
+        "shopping_list": [{"name": "Crème", "quantity": 200.0, "unit": "ml"}],
+        "generation": TRACE,
+    }  # fmt: skip
+    api, _, seen = _api(lambda r: httpx.Response(200, json=body))
+    from fridgewise_ui.contracts import TargetRequest
+
+    result = api.target_dish(TargetRequest(dish="  Pâtes à la crème  "))
+    assert json.loads(seen[0].content) == {"dish": "Pâtes à la crème"}
+    assert not result.complete and result.shopping_list[0].name == "Crème"

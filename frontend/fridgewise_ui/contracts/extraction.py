@@ -1,4 +1,4 @@
-"""Extraction par photo — proposition du contrat, section 7 (membre 3, non figée).
+"""Extraction par photo (contrat, section 7, membre 3).
 
 Le frontend garde ``confidence`` pour signaler les produits à vérifier, puis le
 retire avant ``POST /inventory/batch`` (le backend refuse les champs inconnus).
@@ -23,7 +23,7 @@ class ExtractedItem(ResponseModel):
     unit: str | None = None
     category: Category = "autre"
     expiry_date: date | None = None
-    expiry_is_estimated: bool = True
+    expiry_is_estimated: bool = False  # l'extraction ne renvoie que des dates imprimées
     source: str = "photo"
     confidence: float | None = Field(default=None, ge=0, le=1)
 
