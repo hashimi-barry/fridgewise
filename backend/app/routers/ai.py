@@ -37,13 +37,17 @@ def detect_media_type(data: bytes) -> str | None:
 
 
 @router.post("/extract", response_model=ExtractionResult)
-async def extract(
+def extract(
     image: UploadFile,
     _user: CurrentUser = Depends(get_current_user),
     vision: VisionClient = Depends(get_vision_client),
 ) -> ExtractionResult:
-    """Photo (JPEG, PNG ou WebP, 5 Mo max.) -> produits proposés, avec avertissements."""
-    data = await image.read(MAX_IMAGE_BYTES + 1)
+    """Photo (JPEG, PNG ou WebP, 5 Mo max.) -> produits proposés, avec avertissements.
+
+    Fonction synchrone (def) : FastAPI l'exécute dans un thread, donc l'appel bloquant au
+    fournisseur de vision ne fige pas le serveur.
+    """
+    data = image.file.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
         raise AppError(400, "image_too_large", "Image trop volumineuse (5 Mo maximum)")
     media_type = detect_media_type(data)
