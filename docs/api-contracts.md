@@ -85,7 +85,7 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 | GET | `/inventory` | Liste triée par péremption (sans date en dernier). Filtres : `?expiring_within_days=3`, `?category=legumes` | 200 `InventoryItem[]` |
 | GET | `/inventory/{id}` | Un aliment | 200 |
 | POST | `/inventory` | Ajout manuel | 201 `InventoryItem` |
-| POST | `/inventory/batch` | Ajout groupé (1 à 50), tout ou rien — après confirmation de l'extraction photo | 201 `InventoryItem[]` |
+| POST | `/inventory/batch` | Ajout groupé (1 à 50), tout ou rien — après confirmation de l'extraction photo ; date estimée si absente (voir plus bas) | 201 `InventoryItem[]` |
 | PATCH | `/inventory/{id}` | Modification partielle | 200 |
 | DELETE | `/inventory/{id}` | Suppression (aliment jeté) | 204 |
 
@@ -101,6 +101,24 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 - `category` : une valeur de la liste fermée (section 3 bis), `autre` par défaut. Le libellé est aussi accepté (« Produits laitiers », « oeuf »…), sans tenir compte des majuscules ni des accents. Une catégorie inconnue → 422.
 - `expiry_is_estimated: true` quand la date vient d'une estimation (LLM / photo) : le frontend doit l'afficher comme **estimation**, pas comme garantie.
 - Champs inconnus refusés (ex. envoyer `user_id` → 422). L'utilisateur est déduit du jeton.
+
+### `POST /inventory/batch` — date estimée par catégorie
+
+Un produit envoyé **sans** `expiry_date` reçoit une date estimée = aujourd'hui (fuseau de l'application)
++ la durée de sa catégorie, et `expiry_is_estimated: true`. Une date fournie n'est jamais remplacée.
+`POST /inventory` (saisie manuelle) n'estime rien : une date vide y reste vide.
+
+| Catégorie | Durée | Catégorie | Durée |
+|---|---|---|---|
+| `viandes`, `poissons` | 2 jours | `epicerie_seche` | 180 jours |
+| `boulangerie` | 4 jours | `conserves` | 365 jours |
+| `fruits`, `legumes` | 5 jours | `surgeles` | 90 jours |
+| `produits_laitiers` | 7 jours | `condiments`, `collations` | 60 jours |
+| `oeufs` | 21 jours | `boissons`, `autre` | pas d'estimation (date vide) |
+
+Durées prudentes (bas de la fourchette des durées courantes, inspirées de FoodKeeper), dans
+`app/services/shelf_life.py`, seul endroit à modifier. Ce sont des estimations, pas des garanties de
+sécurité alimentaire : le frontend les affiche « estimée », et l'utilisateur peut corriger la date (`PATCH`).
 
 ### PATCH — règles
 
@@ -304,7 +322,7 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 
 - Authentification requise (jeton habituel). L'image est vérifiée sur son **contenu** (JPEG, PNG ou WebP), pas sur l'en-tête envoyé, puis traitée en mémoire et **jamais conservée**.
 - Le service **ne devine pas** : une quantité, une unité ou une date illisible vaut `null` (le frontend affiche alors la ligne « à vérifier »), avec un avertissement dans `warnings`. `quantity`/`unit` sont déjà en unités canoniques (`g`, `ml`, `unit`).
-- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`, et l'estimation par catégorie (FoodKeeper) se fait à l'enregistrement, dans `POST /inventory/batch`, qui la marque `expiry_is_estimated: true` (membre 2).
+- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`, et l'estimation par catégorie se fait à l'enregistrement, dans `POST /inventory/batch`, qui la marque `expiry_is_estimated: true` (section 3, membre 2).
 - Au plus 50 produits (limite de `/inventory/batch`).
 
 | Cas | Statut | `error.code` |

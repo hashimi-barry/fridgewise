@@ -18,6 +18,7 @@ from app.schemas.inventory import (
 )
 from app.services.categories import normalize_category
 from app.services.dates import today
+from app.services.shelf_life import with_estimated_expiry
 
 router = APIRouter(prefix="/api/v1/inventory", tags=["inventory"])
 
@@ -60,8 +61,13 @@ def create_item(body: InventoryItemCreate, repo: InventoryRepository = Depends(g
 @router.post("/batch", response_model=list[InventoryItem], status_code=status.HTTP_201_CREATED)
 def create_items(body: InventoryBatchCreate, repo: InventoryRepository = Depends(get_inventory_repo)) -> list[dict]:
     """Ajout groupé (une seule requête SQL, tout ou rien) — utilisé après confirmation
-    des produits extraits d'une photo."""
-    return repo.create([item.row() for item in body.items])
+    des produits extraits d'une photo.
+
+    Un produit sans date reçoit une date estimée selon sa catégorie, marquée
+    `expiry_is_estimated: true` (voir app/services/shelf_life.py). Sans estimation
+    possible (« boissons », « autre »), la date reste vide.
+    """
+    return repo.create([with_estimated_expiry(item.row()) for item in body.items])
 
 
 @router.patch("/{item_id}", response_model=InventoryItem)

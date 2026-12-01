@@ -148,3 +148,24 @@ def test_api_role_has_no_direct_table_access(database):
         conn.execute("set role authenticated")
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute("select password_hash from auth.users")
+
+
+def test_batch_estimates_missing_expiry_dates(api, admin, new_user):
+    """Produits confirmés après une photo : date estimée par catégorie, enregistrée comme estimation."""
+    _, alice, _ = new_user()
+    resp = api.post("/api/v1/inventory/batch", headers=alice, json={"items": [
+        {"name": "Poulet", "category": "viandes", "quantity": 1, "unit": "kg", "source": "photo"},
+        {"name": "Riz", "category": "epicerie_seche", "quantity": 2, "unit": "kg", "source": "photo"},
+        {"name": "Eau", "category": "boissons", "quantity": 6, "unit": "l", "source": "photo"}]})
+    assert resp.status_code == 201, resp.text
+
+    rows = {r["name"]: r for r in admin.execute(
+        "select name, expiry_date, expiry_is_estimated, (expiry_date - current_date) as days "
+        "from public.inventory_items where id = any(%s)", ([i["id"] for i in resp.json()],)).fetchall()}
+    assert rows["Poulet"]["expiry_is_estimated"] is True and rows["Poulet"]["days"] in (1, 2, 3)
+    assert rows["Riz"]["expiry_is_estimated"] is True and 170 <= rows["Riz"]["days"] <= 190
+    assert rows["Eau"]["expiry_date"] is None and rows["Eau"]["expiry_is_estimated"] is False
+
+    # GET /inventory trie par péremption : le poulet estimé passe en tête, l'eau sans date à la fin
+    names = [i["name"] for i in api.get("/api/v1/inventory", headers=alice).json()]
+    assert names == ["Poulet", "Riz", "Eau"]
