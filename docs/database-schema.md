@@ -46,7 +46,7 @@ auth.users (0000)
 | quantity | numeric(12,2) **> 0** | lot vide = ligne supprimée |
 | unit | `measure_unit` | `g`, `ml`, `unit` |
 | expiry_date | date, null | |
-| expiry_is_estimated | bool | true = estimation (photo/LLM) |
+| expiry_is_estimated | bool | true = date proposée (durée de la catégorie) et gardée par l'utilisateur ; repasse à false quand l'utilisateur modifie la date |
 | source | `item_source` | `manual`, `photo` |
 | created_at / updated_at | timestamptz | updated_at par trigger |
 

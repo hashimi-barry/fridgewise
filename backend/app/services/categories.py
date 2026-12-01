@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date, timedelta
 from enum import StrEnum
 
 
@@ -48,6 +49,40 @@ LABELS: dict[Category, str] = {
     Category.collations: "Collations",
     Category.autre: "Autre",
 }
+
+# Durée de conservation PROPOSÉE (jours) quand l'emballage ne porte pas de date — ex. fruits et
+# légumes ajoutés par photo. Ce n'est qu'une valeur par défaut : le frontend pré-remplit la date,
+# marquée « estimée » (expiry_is_estimated), et l'utilisateur la corrige avant d'enregistrer.
+# Le backend n'invente jamais une date en silence.
+#
+# Viandes, poissons, œufs, produits laitiers : bas des fourchettes du Cold Food Storage Chart
+# (foodsafety.gov, USDA/FDA) — volaille, viande hachée et poisson frais 1 à 2 jours, œufs 3 à 5
+# semaines, lait 7 jours. Autres catégories : valeurs prudentes, sans source unique.
+# Mieux vaut proposer trop tôt (l'aliment est priorisé) que trop tard. À valider par l'équipe.
+# None : trop variable pour proposer une date (l'utilisateur la saisit).
+SHELF_LIFE_DAYS: dict[Category, int | None] = {
+    Category.fruits: 5,
+    Category.legumes: 5,
+    Category.viandes: 1,
+    Category.poissons: 1,
+    Category.produits_laitiers: 7,
+    Category.oeufs: 21,
+    Category.boulangerie: 3,
+    Category.epicerie_seche: 180,
+    Category.conserves: 365,
+    Category.surgeles: 90,
+    Category.condiments: 30,
+    Category.boissons: None,
+    Category.collations: 30,
+    Category.autre: None,
+}
+
+
+def estimate_expiry(category: Category, today: date) -> date | None:
+    """Date de péremption proposée pour un aliment sans date imprimée (None : pas de proposition)."""
+    days = SHELF_LIFE_DAYS[category]
+    return None if days is None else today + timedelta(days=days)
+
 
 # Variantes acceptées en plus de la valeur et du libellé (forme normalisée)
 _EXTRA_ALIASES: dict[str, Category] = {

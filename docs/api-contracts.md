@@ -99,7 +99,7 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 - Obligatoires : `name`, `quantity` (> 0), `unit`.
 - `source` : `manual` (défaut) ou `photo`.
 - `category` : une valeur de la liste fermée (section 3 bis), `autre` par défaut. Le libellé est aussi accepté (« Produits laitiers », « oeuf »…), sans tenir compte des majuscules ni des accents. Une catégorie inconnue → 422.
-- `expiry_is_estimated: true` quand la date vient d'une estimation (LLM / photo) : le frontend doit l'afficher comme **estimation**, pas comme garantie.
+- `expiry_is_estimated: true` quand la date est une **proposition** (durée de la catégorie, voir section 3 bis) que l'utilisateur a gardée : le frontend l'affiche comme **estimation**, pas comme garantie. Dans `PATCH`, une date modifiée sans `expiry_is_estimated` est une date saisie par l'utilisateur : l'indicateur repasse à `false`.
 - Champs inconnus refusés (ex. envoyer `user_id` → 422). L'utilisateur est déduit du jeton.
 
 ### PATCH — règles
@@ -124,24 +124,26 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 
 ## 3 bis. Catégories d'aliments (liste fermée)
 
-`GET /categories` (sans authentification) → `[{"value": "fruits", "label": "Fruits"}, …]`. Le frontend s'en sert pour les menus déroulants, et le membre 3 pour son prompt d'extraction.
+`GET /categories` (sans authentification) → `[{"value": "fruits", "label": "Fruits", "shelf_life_days": 5}, …]`. Le frontend s'en sert pour les menus déroulants, et le membre 3 pour son prompt d'extraction.
 
-| `value` | `label` |
-|---|---|
-| `fruits` | Fruits |
-| `legumes` | Légumes |
-| `viandes` | Viandes et volailles |
-| `poissons` | Poissons et fruits de mer |
-| `produits_laitiers` | Produits laitiers |
-| `oeufs` | Œufs |
-| `boulangerie` | Boulangerie |
-| `epicerie_seche` | Épicerie sèche |
-| `conserves` | Conserves |
-| `surgeles` | Surgelés |
-| `condiments` | Condiments et sauces |
-| `boissons` | Boissons |
-| `collations` | Collations |
-| `autre` | Autre |
+`shelf_life_days` : durée de conservation **proposée** pour un aliment sans date imprimée (fruits et légumes en vrac, produit photographié). Le frontend pré-remplit aujourd'hui + ce nombre de jours, marqué `expiry_is_estimated: true`, et l'utilisateur le corrige s'il veut ; `null` = pas de proposition, l'utilisateur saisit la date ou la laisse vide (statut `unknown`). Viandes, poissons, œufs et produits laitiers : bas des fourchettes du [Cold Food Storage Chart](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts) (USDA/FDA) ; autres catégories : valeurs prudentes de l'équipe. Tout est à valider par l'équipe, et elles sont toutes dans `SHELF_LIFE_DAYS` (`app/services/categories.py`).
+
+| `value` | `label` | `shelf_life_days` |
+|---|---|---|
+| `fruits` | Fruits | 5 |
+| `legumes` | Légumes | 5 |
+| `viandes` | Viandes et volailles | 1 |
+| `poissons` | Poissons et fruits de mer | 1 |
+| `produits_laitiers` | Produits laitiers | 7 |
+| `oeufs` | Œufs | 21 |
+| `boulangerie` | Boulangerie | 3 |
+| `epicerie_seche` | Épicerie sèche | 180 |
+| `conserves` | Conserves | 365 |
+| `surgeles` | Surgelés | 90 |
+| `condiments` | Condiments et sauces | 30 |
+| `boissons` | Boissons | `null` |
+| `collations` | Collations | 30 |
+| `autre` | Autre | `null` |
 
 Ajouter ou renommer une catégorie demande deux changements : `app/services/categories.py` et une migration sur le type `food_category`.
 
@@ -293,7 +295,7 @@ La fonction de calcul (`shopping_needs` dans `app/services/shopping.py`) est pur
 ```json
 { "items": [
   { "name": "Yogourt grec", "quantity": 750, "unit": "g", "category": "produits_laitiers",
-    "expiry_date": "2026-12-02", "expiry_is_estimated": true, "source": "photo",
+    "expiry_date": "2026-12-02", "expiry_is_estimated": false, "source": "photo",
     "confidence": 0.82 } ],
   "warnings": ["Quantité illisible pour « pain »"] }
 ```
@@ -304,7 +306,7 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 
 - Authentification requise (jeton habituel). L'image est vérifiée sur son **contenu** (JPEG, PNG ou WebP), pas sur l'en-tête envoyé, puis traitée en mémoire et **jamais conservée**.
 - Le service **ne devine pas** : une quantité, une unité ou une date illisible vaut `null` (le frontend affiche alors la ligne « à vérifier »), avec un avertissement dans `warnings`. `quantity`/`unit` sont déjà en unités canoniques (`g`, `ml`, `unit`).
-- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`, et l'estimation par catégorie (FoodKeeper) se fait à l'enregistrement, dans `POST /inventory/batch`, qui la marque `expiry_is_estimated: true` (membre 2).
+- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`. Sur l'écran de confirmation, le frontend **propose** alors aujourd'hui + `shelf_life_days` de la catégorie (`GET /categories`), marqué `expiry_is_estimated: true` ; l'utilisateur garde, corrige ou efface cette date avant l'envoi à `POST /inventory/batch`. Le backend n'invente jamais de date : il enregistre ce que l'utilisateur confirme.
 - Au plus 50 produits (limite de `/inventory/batch`).
 
 | Cas | Statut | `error.code` |
