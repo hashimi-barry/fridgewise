@@ -1,0 +1,143 @@
+"""Parcours photo → analyse → correction → enregistrement (AppTest, backend simulé)."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from fridgewise_ui import state
+from fridgewise_ui.contracts import ExtractionResult
+from tests.conftest import login_demo, plain, shows
+
+APP = str(Path(__file__).resolve().parent.parent / "app.py")
+PNG = ("recu.png", b"\x89PNG\r\n\x1a\n" + b"0" * 200, "image/png")
+EDITOR = "fw-confirm-editor"
+
+
+@pytest.fixture
+def at(monkeypatch) -> AppTest:
+    monkeypatch.setenv("FRIDGEWISE_API_MODE", "mock")
+    app = login_demo(AppTest.from_file(APP, default_timeout=20).run())
+    app.switch_page("views/add_items.py").run()
+    assert not app.exception
+    return app
+
+
+def _button(at, label):
+    return next(b for b in at.button if b.label.startswith(label))
+
+
+def _analyse(at) -> AppTest:
+    at.file_uploader(key="fw-add-upload").set_value(PNG).run()
+    _button(at, "Analyser l'image").click().run()
+    assert shows(at, "Confirmer les produits")  # st.switch_page exécuté par l'écran
+    # AppTest revient à la page fixée par le test à l'exécution suivante ; dans le vrai
+    # Streamlit, l'utilisateur reste sur la confirmation. On fixe donc cette page.
+    return at.switch_page("views/confirm_extraction.py").run()
+
+
+def test_bouton_desactive_sans_image(at):
+    assert _button(at, "Analyser l'image").disabled
+
+
+def test_fichier_qui_n_est_pas_une_image(at):
+    at.file_uploader(key="fw-add-upload").set_value(("faux.png", b"%PDF-1.7", "image/png")).run()
+    _button(at, "Analyser l'image").click().run()
+    assert any("Format non reconnu" in e.value for e in at.error)
+
+
+def test_analyse_mene_a_la_confirmation(at):
+    at = _analyse(at)
+    assert not at.exception
+    assert shows(at, "Confirmer les produits")
+    assert any("1 produit(s) à vérifier" in w.value for w in at.warning)
+    assert at.data_editor(key=EDITOR).value.iloc[0]["name"] == "Pain de blé"
+
+
+def test_enregistrement_bloque_tant_qu_une_ligne_est_incomplete(at):
+    at = _analyse(at)
+    _button(at, "Enregistrer").click().run()
+    assert any("Ligne 1" in e.value for e in at.error)
+    assert shows(at, "Confirmer les produits")
+
+
+def test_correction_puis_enregistrement(at):
+    at = _analyse(at)
+    at.session_state[EDITOR] = {
+        "edited_rows": {0: {"quantity": 1, "unit": "unit"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    at.run()
+    _button(at, "Enregistrer").click().run()
+    assert not at.exception
+    assert shows(at, "Mon inventaire")
+    assert any("3 produit(s) ajouté(s)" in plain(s.value) for s in at.success)
+    names = [m.value for m in at.markdown if m.value.startswith("**")]
+    assert "**Pain de blé**" in names and "**Bananes**" in names
+
+
+def test_suppression_d_une_ligne_douteuse(at):
+    at = _analyse(at)
+    at.session_state[EDITOR] = {"edited_rows": {}, "added_rows": [], "deleted_rows": [0]}
+    at.run()
+    _button(at, "Enregistrer").click().run()
+    assert any("2 produit(s) ajouté(s)" in plain(s.value) for s in at.success)
+
+
+def test_recommencer_vide_l_analyse(at):
+    at = _analyse(at)
+    _button(at, "Recommencer").click().run()
+    assert any("Aucune analyse en attente" in i.value for i in at.info)
+
+
+def test_confirmation_sans_analyse(at):
+    at.switch_page("views/confirm_extraction.py").run()
+    assert any("Aucune analyse en attente" in i.value for i in at.info)
+
+
+# --- Contre le vrai backend (facultatif) ----------------------------------------
+
+LIVE_URL = os.environ.get("FRIDGEWISE_INTEGRATION_URL")
+live = pytest.mark.skipif(not LIVE_URL, reason="FRIDGEWISE_INTEGRATION_URL non défini")
+
+
+@pytest.fixture
+def live_at(monkeypatch) -> AppTest:
+    monkeypatch.setenv("FRIDGEWISE_API_MODE", "http")
+    monkeypatch.setenv("FRIDGEWISE_BACKEND_URL", LIVE_URL or "")
+    app = login_demo(AppTest.from_file(APP, default_timeout=20).run())
+    app.switch_page("views/add_items.py").run()
+    return app
+
+
+@live
+def test_vrai_backend_sans_route_d_extraction_message_clair(live_at):
+    live_at.file_uploader(key="fw-add-upload").set_value(PNG).run()
+    _button(live_at, "Analyser l'image").click().run()
+    assert not live_at.exception
+    assert any("pas encore branchée" in plain(i.value) for i in live_at.info)
+
+
+@live
+def test_vrai_backend_confirmation_enregistre_le_lot(live_at):
+    tag = f"Test {uuid.uuid4().hex[:6]}"
+    live_at.session_state[state.PENDING_EXTRACTION] = ExtractionResult.model_validate(
+        {"items": [{"name": f"{tag} a", "quantity": 2, "unit": "unit", "confidence": 0.9},
+                   {"name": f"{tag} b", "quantity": 250, "unit": "g", "confidence": 0.95}]}
+    )  # fmt: skip
+    live_at.switch_page("views/confirm_extraction.py").run()
+    _button(live_at, "Enregistrer").click().run()
+    assert any("2 produit(s) ajouté(s)" in plain(s.value) for s in live_at.success)
+    # Nettoyage dans la vraie base
+    live_at.switch_page("views/inventory.py").run()
+    for suffix in ("a", "b"):
+        live_at.text_input(key="fw-inv-query").input(f"{tag} {suffix}").run()
+        next(b for b in live_at.button if b.label == "Supprimer").click().run()
+        next(b for b in live_at.button if (b.key or "").startswith("delete-ok")).click().run()
+    live_at.text_input(key="fw-inv-query").input(tag).run()
+    assert any("Aucun aliment" in i.value for i in live_at.info)
