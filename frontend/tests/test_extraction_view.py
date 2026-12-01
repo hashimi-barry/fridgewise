@@ -116,11 +116,14 @@ def live_at(monkeypatch) -> AppTest:
 
 
 @live
-def test_vrai_backend_sans_route_d_extraction_message_clair(live_at):
+def test_vrai_backend_extraction_propose_des_produits_a_confirmer(live_at):
+    # LLM simulé côté serveur (LLM_PROVIDER=fake) : trois produits, dont un à vérifier.
     live_at.file_uploader(key="fw-add-upload").set_value(PNG).run()
     _button(live_at, "Analyser l'image").click().run()
     assert not live_at.exception
-    assert any("pas encore branchée" in plain(i.value) for i in live_at.info)
+    pending = live_at.session_state[state.PENDING_EXTRACTION]
+    assert pending is not None and pending.items
+    assert any(item.needs_review for item in pending.items)
 
 
 @live

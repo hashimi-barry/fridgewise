@@ -35,8 +35,8 @@ testée, puis démontrée avant de passer à la suivante.
 | 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 26 nov. ✅ (extraction simulée) |
 | 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 26 nov. ✅ |
 | 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 26 nov. ✅ (sans IA) |
-| 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 2 déc. |
-| 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | épicerie ✅ 26 nov. ; plat ciblé 3 déc. |
+| 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 1er déc. ✅ (sans justification ni note : backend en attente) |
+| 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | épicerie ✅ 26 nov. ; plat ciblé ✅ 1er déc. |
 | 10 | Qualité et démo | Messages d'erreur, accessibilité, test utilisateurs, scénarios de démo | Tous | 6 déc. |
 
 Les dates sont une proposition : l'examen du 4 décembre réduit la semaine 4. Les bonus
@@ -190,7 +190,22 @@ quand sa route de génération sera exposée.
 - **Critères de sortie :** une panne du service de génération n'empêche pas l'affichage du reste
   du tableau de bord.
 
-### Pièce 8 — Repas sur demande et recette
+### Pièce 8 — Repas sur demande et recette ✅ (partie disponible côté backend)
+
+**Livré (1er déc.) :** type de repas (prérempli selon l'heure) et temps disponible, rappel
+du profil appliqué, génération au clic seulement (`POST /recipes/generate`, aucun nouvel
+essai automatique), erreurs `generation_failed`, `llm_unavailable`, `invalid_recipe` et
+délai dépassé affichées comme message clair avec un conseil, jamais comme recette.
+Recettes proposées à rouvrir. Vue Recette : ingrédients avec le stock disponible, étapes
+à cocher, mention « générée par IA », fenêtre « J'ai préparé ce repas » qui récapitule
+les retraits avant confirmation (bouton actif selon `can_consume`), « Pas cette fois »,
+ajout des manquants à la liste (une seule fois), volet « Comment l'IA a produit cette
+réponse » (tentatives et erreurs du validateur). Testé contre le vrai backend (LLM simulé).
+**En attente du backend (B1 à B3) :** « Pourquoi cette recette ? », ingrédients groupés
+obligatoire / facultatif, note de 1 à 5.
+
+**Plan initial :**
+
 
 - **Livré :** formulaire type de repas et temps disponible ; vue Recette : « Pourquoi cette
   recette ? », ingrédients groupés par statut, étapes à cocher, mention « recette générée par IA » ;
@@ -205,7 +220,17 @@ case « dans le panier », « Acheté » qui range l'article dans l'inventaire (
 quantité, date facultative), retrait d'un article ou de tous les articles cochés, mention
 « pour une recette ». Testé contre le vrai backend (ajout, achat, nettoyage).
 
-### Pièce 9 — Plat ciblé et liste d'épicerie
+### Pièce 9 — Plat ciblé et liste d'épicerie ✅
+
+**Livré (1er déc.) :** saisie du plat (vide refusé avant l'appel), trois listes
+(disponibles, manquants obligatoires, manquants facultatifs avec substitut), recette
+verrouillée tant que `complete` vaut `false` (décision du backend, aucun calcul local),
+articles à ajouter avec les obligatoires présélectionnés, ajout une seule fois par
+résultat (un second ajout additionnerait les quantités), volet de trace de génération.
+Testé contre le vrai backend (LLM simulé).
+
+**Plan initial :**
+
 
 - **Livré :** saisie du plat, trois listes (disponibles, manquants obligatoires, manquants
   facultatifs + substitut), recette verrouillée tant qu'un obligatoire manque, bouton
