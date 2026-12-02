@@ -266,9 +266,13 @@ def _to_recipe_create(recipe: LLMRecipe, checked: list[CheckedIngredient], paylo
         "ingredients": [
             {"name": c.name, "quantity": c.quantity, "unit": c.unit.value,
              # manquant (obligatoire ou facultatif) -> null : ignoré par /consume
-             "inventory_item_id": c.item_id if c.status is IngredientStatus.disponible else None}
+             "inventory_item_id": c.item_id if c.status is IngredientStatus.disponible else None,
+             # B2 (membre 2) : statut et substitut gardés dans la recette enregistrée
+             "optional": c.status is IngredientStatus.manquant_facultatif,
+             "substitute": c.substitute}
             for c in checked
         ],
+        "justification": recipe.justification,  # B1 (membre 2)
         "llm_payload": payload,
     })
 

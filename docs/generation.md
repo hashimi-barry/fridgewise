@@ -220,7 +220,7 @@ Remarques issues de la relecture de la PR #3 (`feature/recipes`) :
 - [x] Journal des tentatives et des rejets (livrable 7) : chaque génération, réussie ou non, est enregistrée
       avec toutes ses tentatives dans `generation_runs` / `generation_attempts` (migration 0005) ;
       lecture : `GET /generations` et `GET /generations/{id}`.
-- [ ] `RecipeCreate` ne garde ni `statut` (manquant obligatoire / facultatif), ni `substitut`,
+- [x] (Réglé par la migration 0007, sauf le type de repas : `optional`, `substitute`, `justification` et la note de 1 à 5 sont gardés et renvoyés par l'API.) `RecipeCreate` ne garde ni `statut` (manquant obligatoire / facultatif), ni `substitut`,
       ni `justification`, ni le type de repas : seulement dans `llm_payload`, que l'API ne renvoie
       pas. À exposer si le frontend doit les afficher.
 - [ ] Pas de test unitaire des routes `/recipes` : `tests/conftest.py` ne remplace pas `get_recipe_repo`.

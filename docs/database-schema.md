@@ -11,6 +11,7 @@ Source de vérité : `database/migrations/` (PostgreSQL 16 dans Docker, voir `do
 | `0004_food_categories.sql` | type `food_category` (liste fermée), conversion des catégories texte existantes (inconnues → `autre`) |
 | `0005_generation_log.sql` | journal des générations (livrable 7) : `generation_runs` et `generation_attempts`, en ajout seul |
 | `0006_recipe_lost_lots.sql` | `recipe_ingredients.linked_to_stock` ; `consume_recipe()` refuse une recette dont un lot lié a été supprimé ou épuisé (B10) |
+| `0007_recipe_details_llm.sql` | `recipes.justification`, `rating` (1 à 5), `rated_at` ; `recipe_ingredients.optional`, `substitute` (B1 à B3) |
 
 ## Vue d'ensemble
 
@@ -64,6 +65,8 @@ Index : `(user_id, expiry_date asc nulls last)` pour le tri par péremption.
 | llm_payload | jsonb, null | sortie validée du LLM (traçabilité, débogage) |
 | status | `recipe_status` | `proposed` → `consumed` (ou `discarded`) |
 | consumed_at | timestamptz | non null ⇔ status = consumed |
+| justification | text 1–1000, null | « Pourquoi cette recette ? », écrite par le LLM (0007) |
+| rating, rated_at | smallint 1–5, timestamptz | note de l'utilisateur ; les deux null ou les deux remplis (0007) |
 
 ### `recipe_ingredients`
 | Colonne | Type | Notes |
@@ -73,6 +76,8 @@ Index : `(user_id, expiry_date asc nulls last)` pour le tri par péremption.
 | linked_to_stock | bool | rempli par un trigger : vrai si lié à un lot à la création, et le reste quand le lot disparaît (`on delete set null`). Vrai avec `inventory_item_id` null = lot supprimé ou épuisé : recette non consommable (0006) |
 | name, quantity, unit | | même unité que le lot lié (vérifié par `POST /recipes`) |
 | position | smallint 0–99 | ordre d'affichage (0002) |
+| optional | bool | true = facultatif ; false = obligatoire (0007) |
+| substitute | text 1–120, null | remplacement conseillé, en texte, sans lot lié (0007) |
 
 RLS : impossible de lier un ingrédient à un lot ou à une recette d'un autre utilisateur.
 
