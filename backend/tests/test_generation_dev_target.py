@@ -61,8 +61,8 @@ def test_pasta_with_cream_misses_the_cream():
     assert "Pâtes penne" in names(outcome, "available")
     assert names(outcome, "missing_required") == ["Crème 35 %"]
     assert "Champignons" in names(outcome, "missing_optional")
-    # shopping_needs (membre 2) liste aussi les facultatifs manquants
-    assert [row["name"] for row in outcome.shopping_list] == ["Crème 35 %", "Champignons"]
+    # shopping_needs (membre 2) : obligatoires seulement, les champignons facultatifs n'y sont pas
+    assert [row["name"] for row in outcome.shopping_list] == ["Crème 35 %"]
     assert "Crème 35 %" in raw["justification"]
 
 

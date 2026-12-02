@@ -13,16 +13,20 @@ def shopping_needs(ingredients: list[Mapping[str, Any]]) -> list[dict[str, Any]]
     - ingrédient sans lot (`inventory_item_id` null) : toute la quantité ;
     - ingrédient lié à un lot : seulement le manque (demandé - en stock). Si un lot
       sert à plusieurs ingrédients, les quantités demandées sont additionnées ;
-    - lot disparu ou d'une autre unité : toute la quantité.
+    - lot disparu ou d'une autre unité : toute la quantité ;
+    - ingrédient facultatif (`optional` vrai) : jamais ajouté, la recette se fait sans
+      (décision d'équipe du 2 décembre ; son substitut reste affiché sur l'écran Recette).
     Les besoins de même nom (sans tenir compte de la casse) et même unité sont regroupés.
 
     Chaque ingrédient porte name, quantity, unit, inventory_item_id,
-    stock_quantity et stock_unit (null si pas de lot).
+    stock_quantity et stock_unit (null si pas de lot), et éventuellement optional.
     """
     raw: list[tuple[str, Decimal, str]] = []
     linked: dict[tuple[Any, str], dict[str, Any]] = {}
 
     for ing in ingredients:
+        if ing.get("optional"):
+            continue
         quantity, unit = Decimal(ing["quantity"]), str(ing["unit"])
         if ing.get("inventory_item_id") is None:
             raw.append((ing["name"], quantity, unit))

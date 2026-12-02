@@ -87,3 +87,17 @@ def test_generate_end_to_end_keeps_details(api, new_user):
     recipe = resp.json()["recipe"]
     assert recipe["justification"] == "Les oeufs sont à finir"
     assert [(i["optional"], i["substitute"]) for i in recipe["ingredients"]] == [(False, None), (True, "Persil")]
+
+
+def test_from_recipe_skips_optional_ingredients(api, new_user):
+    """La liste d'épicerie ne reçoit que les ingrédients obligatoires (décision du 2 décembre)."""
+    _, alice, _ = new_user()
+    resp = _recipe(api, alice, _lot(api, alice), ingredients=[
+        {"name": "Oeufs", "quantity": 3, "unit": "unit", "inventory_item_id": _lot(api, alice)},
+        {"name": "Crème", "quantity": 200, "unit": "ml"},
+        {"name": "Ciboulette", "quantity": 5, "unit": "g", "optional": True, "substitute": "Persil"}])
+    assert resp.status_code == 201, resp.text
+    added = api.post(f"/api/v1/shopping-list/from-recipe/{resp.json()['id']}", headers=alice)
+    assert added.status_code == 201, added.text
+    names = [item["name"] for item in api.get("/api/v1/shopping-list", headers=alice).json()]
+    assert names == ["Crème"]
