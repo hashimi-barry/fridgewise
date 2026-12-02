@@ -146,6 +146,16 @@ LLM sans réponse → `GenerationUnavailableError` (502), qui porte aussi les te
 aliments non périmés dans l'ordre de péremption. Il ignore volontairement exclusions et préférences ;
 à la régénération, il retire les ingrédients cités dans les erreurs — la boucle est visible en démo.
 
+En mode `/target` (B5), il suit le plat demandé : une dizaine de plats courants (`dev_dishes.py` :
+omelette, pâtes à la crème, carbonara, quiche, curry, riz frit, soupe aux tomates, crêpes, pizza,
+salade, chili), reconnus par mots-clés ; quantités par portion × taille du foyer. Chaque ingrédient
+est lié à un lot s'il y en a assez (même règle de noms que le validateur : unité identique, lot non
+périmé), sinon déclaré `manquant_obligatoire` ou `manquant_facultatif` avec un substitut. Avec le
+compte démo, « Omelette » donne `complete: true`, « Pâtes à la crème » donne `complete: false`
+(crème à acheter). Plat inconnu : les mots du plat trouvés dans le stock (« Tajine de poulet » →
+« Poitrine de poulet ») et le mot principal restant comme manquant obligatoire. Tests :
+`tests/test_generation_dev_target.py`.
+
 ## Mode plat ciblé (`target.py`)
 
 `target_outcome(validation, ctx)` sur la validation acceptée d'une génération `mode="target"` :
