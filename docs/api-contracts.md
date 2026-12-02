@@ -397,8 +397,8 @@ si l'écriture du journal a échoué (la génération, elle, n'échoue pas pour 
 
 | Route | Réponse |
 |---|---|
-| `GET /generations?limit=20` (1 à 100) | Demandes de l'utilisateur, plus récentes d'abord : `id`, `mode`, `request`, `provider`, `prompt_version`, `outcome`, `recipe_id`, `final_errors`, `attempt_count`, `created_at` |
-| `GET /generations/{id}` | Même chose + `attempts` (`attempt`, `raw_output`, `accepted`, `errors`) ; `404 not_found` si l'entrée n'existe pas ou appartient à un autre utilisateur |
+| `GET /generations?limit=20` (1 à 100) | Demandes de l'utilisateur, plus récentes d'abord : `id`, `mode`, `request`, `provider`, `prompt_version`, `outcome`, `recipe_id`, `final_errors`, `attempt_count`, `cost_usd` (coût estimé de toutes les tentatives, null en mode simulé), `created_at` |
+| `GET /generations/{id}` | Même chose + `attempts` (`attempt`, `raw_output`, `accepted`, `errors`, `input_tokens`, `output_tokens`, `cost_usd`) ; `404 not_found` si l'entrée n'existe pas ou appartient à un autre utilisateur |
 
 `outcome` : `accepted`, `rejected` (aucune tentative valide), `llm_unavailable`, `save_failed` (recette valide,
 mais refusée à l'enregistrement). Le journal est en ajout seul : aucune route ne le modifie ni ne le supprime.

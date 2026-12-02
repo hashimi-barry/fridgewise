@@ -51,7 +51,7 @@ validateur (régénération) ; seule une absence de réponse donne 502.
   (le client simulé : `fake`), coupé à 40 caractères. La colonne `generation_runs.provider`
   (migration 0005) accepte tout texte de 1 à 40 caractères, sans liste de valeurs, et l'API la
   renvoie telle quelle (`str`) : le modèle est donc enregistré sans migration. Les jetons et le coût
-  ne le sont pas (seulement dans `last_usage` / `usages`, en mémoire).
+  de chaque tentative sont enregistrés dans `generation_attempts` (migration 0008, membre 2), à partir de `usages`.
 - Tests : `tests/test_generation_real.py`, avec le vrai client du SDK branché sur un transport HTTP
   simulé (aucun appel réseau) ; sans le SDK, ces tests-là sont sautés.
 
@@ -236,8 +236,8 @@ Le membre 4 ne modifie aucun fichier existant. Pour intégrer le module :
 - [ ] `backend/.env.example` : le commentaire de `LLM_PROVIDER` dit encore « real = pas encore
       branché » ; le remplacer par « real = Claude (SDK anthropic), clé ANTHROPIC_API_KEY requise »
       et ajouter `LLM_MODEL=claude-haiku-5-5` (facultatif, c'est le défaut).
-- [ ] À décider : enregistrer les jetons et le coût de chaque tentative dans le journal (le modèle
-      l'est déjà, dans `provider` : `anthropic/claude-haiku-5-5`).
+- [x] Jetons et coût de chaque tentative enregistrés dans le journal (migration 0008 :
+      `input_tokens`, `output_tokens`, `cost_usd` ; le modèle est dans `provider`).
 - [x] Mentionner `LLM_PROVIDER` et le format de sortie de ce module dans `docs/api-contracts.md`
       (section 7 : remplacer la proposition `/recipes/generate` par un lien vers ce document).
 - [x] Ajouter `httpx2` dans `backend/requirements-dev.txt` : avec une installation neuve

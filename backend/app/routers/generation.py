@@ -87,6 +87,21 @@ def _clip(raw: str | None) -> str | None:
     return raw[: MAX_LOGGED_OUTPUT - len(_CLIPPED)] + _CLIPPED
 
 
+def _usages(llm: LLMClient | None) -> list[dict[str, Any]]:
+    """Jetons et coût de chaque appel, dans l'ordre (client réel seulement ; [] en mode simulé).
+
+    Le client est créé pour chaque requête : `usages` ne contient que les appels de cette génération.
+    Un appel sans réponse (erreur réseau) n'a pas d'usage ; seul le dernier peut échouer, la boucle
+    s'arrête alors : l'ordre suffit pour associer chaque usage à sa tentative.
+    """
+    rows = []
+    for usage in getattr(llm, "usages", None) or []:
+        cost = usage.cost_usd
+        rows.append({"input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens,
+                     "cost_usd": round(cost, 6) if cost is not None else None})
+    return rows
+
+
 class _Journal:
     """Écrit la demande et ses tentatives dans le journal (livrable 7).
 
@@ -94,10 +109,12 @@ class _Journal:
     fait échouer ni la génération ni l'enregistrement de la recette.
     """
 
-    def __init__(self, repo: GenerationLogRepository, ctx: GenerationContext, request: dict[str, Any]) -> None:
+    def __init__(self, repo: GenerationLogRepository, ctx: GenerationContext, request: dict[str, Any],
+                 llm: LLMClient | None = None) -> None:
         self._repo = repo
         self._mode = ctx.mode
         self._request = request
+        self._llm = llm
 
     def write(self, result: GenerationResult, outcome: str, *, recipe_id: Any = None,
               final_errors: list[dict[str, Any]] | None = None) -> UUID | None:
@@ -105,6 +122,8 @@ class _Journal:
                "prompt_version": result.prompt_version, "outcome": outcome,
                "recipe_id": recipe_id, "final_errors": final_errors or []}
         attempts = [{**a, "raw_output": _clip(a["raw_output"])} for a in result.attempts_as_dicts()]
+        for attempt, usage in zip(attempts, _usages(self._llm), strict=False):
+            attempt.update(usage)
         try:
             return self._repo.record(run, attempts)
         except Exception:
@@ -162,7 +181,7 @@ def generate(
     """
     ctx = _context(inventory, profiles, user, mode="generate",
                    meal_type=body.meal_type, available_minutes=body.available_minutes)
-    journal = _Journal(log, ctx, body.model_dump(mode="json", exclude_none=True))
+    journal = _Journal(log, ctx, body.model_dump(mode="json", exclude_none=True), llm)
     result = _run(llm, ctx, journal)
     recipe = _save(recipes, result.recipe_create, result, journal)
     log_id = journal.write(result, "accepted", recipe_id=recipe["id"])
@@ -188,7 +207,7 @@ def target(
     """
     ctx = _context(inventory, profiles, user, mode="target",
                    dish=body.dish, available_minutes=body.available_minutes)
-    journal = _Journal(log, ctx, body.model_dump(mode="json", exclude_none=True))
+    journal = _Journal(log, ctx, body.model_dump(mode="json", exclude_none=True), llm)
     result = _run(llm, ctx, journal)
     outcome = target_outcome(result.validation, ctx)
     recipe = None

@@ -141,3 +141,30 @@ def test_deleting_recipe_keeps_journal(api, admin, new_user):
 def test_unknown_run_is_404(api, new_user):
     _, alice, _ = new_user()
     assert api.get(f"/api/v1/generations/{uuid.uuid4()}", headers=alice).status_code == 404
+
+
+def test_tokens_and_cost_are_journaled(api, admin, new_user):
+    from app.services.llm.real import Usage
+
+    _, alice, _ = new_user()
+    _stock(api, alice, "Oeufs", 6, "unit")
+    client = FakeLLMClient(["pas du json", "toujours pas", "non"])
+    client.usages = [Usage("claude-haiku-5-5", 2000, 400)] * 3  # comme le vrai client après 3 appels
+    api.app.dependency_overrides[get_llm_client] = lambda: client
+    try:
+        resp = api.post("/api/v1/recipes/generate", headers=alice, json={})
+    finally:
+        api.app.dependency_overrides.pop(get_llm_client, None)
+    assert resp.status_code == 422
+    log_id = resp.json()["error"]["details"]["generation"]["log_id"]
+
+    detail = api.get(f"/api/v1/generations/{log_id}", headers=alice).json()
+    assert [(a["input_tokens"], a["output_tokens"], a["cost_usd"]) for a in detail["attempts"]] == [
+        (2000, 400, 0.0004)] * 3
+    assert detail["cost_usd"] == pytest.approx(0.0012)
+    listed = api.get("/api/v1/generations", headers=alice).json()
+    assert listed[0]["cost_usd"] == pytest.approx(0.0012)
+    # Mode simulé : pas de jetons ni de coût
+    plain = api.post("/api/v1/recipes/generate", headers=alice, json={}).json()["generation"]["log_id"]
+    plain_detail = api.get(f"/api/v1/generations/{plain}", headers=alice).json()
+    assert plain_detail["cost_usd"] is None and plain_detail["attempts"][0]["input_tokens"] is None

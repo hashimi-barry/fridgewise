@@ -23,7 +23,8 @@ class GenerationLogRepository(Protocol):
 
 
 _RUN_COLUMNS = ("id, mode, request, provider, prompt_version, outcome, recipe_id, final_errors, created_at, "
-                "(select count(*) from public.generation_attempts a where a.run_id = r.id)::int as attempt_count")
+                "(select count(*) from public.generation_attempts a where a.run_id = r.id)::int as attempt_count, "
+                "(select sum(a.cost_usd) from public.generation_attempts a where a.run_id = r.id) as cost_usd")
 
 
 class PgGenerationLogRepository:
@@ -42,9 +43,11 @@ class PgGenerationLogRepository:
             ).fetchone()["id"]
             if attempts:
                 cur.executemany(
-                    "insert into public.generation_attempts (run_id, attempt, raw_output, accepted, errors) "
-                    "values (%s, %s, %s, %s, %s)",
-                    [(run_id, a["attempt"], a["raw_output"], a["accepted"], Jsonb(a["errors"])) for a in attempts],
+                    "insert into public.generation_attempts "
+                    "(run_id, attempt, raw_output, accepted, errors, input_tokens, output_tokens, cost_usd) "
+                    "values (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    [(run_id, a["attempt"], a["raw_output"], a["accepted"], Jsonb(a["errors"]),
+                      a.get("input_tokens"), a.get("output_tokens"), a.get("cost_usd")) for a in attempts],
                 )
             return run_id
 
@@ -65,7 +68,8 @@ class PgGenerationLogRepository:
             if run is None:
                 return None
             run["attempts"] = cur.execute(
-                "select attempt, raw_output, accepted, errors from public.generation_attempts "
+                "select attempt, raw_output, accepted, errors, input_tokens, output_tokens, cost_usd "
+                "from public.generation_attempts "
                 "where run_id = %s order by attempt",
                 (run_id,),
             ).fetchall()
