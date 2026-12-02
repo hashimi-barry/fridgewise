@@ -14,7 +14,9 @@ journalisation sont faits par le backend (membre 2).
 
 | Variable | Valeurs | Défaut | Lue par |
 |---|---|---|---|
-| `LLM_PROVIDER` | `fake` (réponses simulées, aucun appel réseau), `real` (à brancher plus tard) | `fake` | `app/services/llm/settings.py` |
+| `LLM_PROVIDER` | `fake` (réponses simulées, aucun appel réseau), `real` (Claude, via le SDK `anthropic`) | `fake` | `app/services/llm/settings.py` |
+| `LLM_MODEL` | identifiant du modèle Claude appelé quand `LLM_PROVIDER=real` | `claude-haiku-5-5` | `app/services/llm/settings.py` |
+| `ANTHROPIC_API_KEY` | clé d'API Anthropic, **uniquement** dans `backend/.env` (ignoré par git) | aucune | `app/services/llm/settings.py` |
 
 Valeur inconnue → erreur au démarrage.
 
@@ -24,11 +26,29 @@ Valeur inconnue → erreur au démarrage.
 |---|---|
 | `client.py` | `LLMClient.complete(messages) -> str` (texte brut) ; `LLMUnavailableError` → HTTP 502 |
 | `fake.py` | `FakeLLMClient` : file de réponses (tests, une exception dans la file simule une panne) ou `responder` (développement) ; enregistre chaque appel dans `calls` |
-| `real.py` | `RealLLMClient` : stub, lève `LLMUnavailableError` tant que le fournisseur n'est pas choisi |
+| `real.py` | `RealLLMClient` : Claude via le SDK officiel `anthropic` (importé au premier appel seulement) |
 | `factory.py` | `get_llm_client()` : dépendance FastAPI, choisit selon `LLM_PROVIDER` |
 
 Le client ne parse ni ne valide rien : une réponse reçue mais invalide est traitée par le
 validateur (régénération) ; seule une absence de réponse donne 502.
+
+### Client réel (`real.py`)
+
+- Appel : `messages.create` avec `model = LLM_MODEL`, `max_tokens = 4000`,
+  `output_config = {"effort": "low"}` (défaut du modèle : `medium`), pensée adaptative par défaut,
+  délai de 60 s, 2 nouvelles tentatives du SDK (connexion, 429, 5xx).
+- Les messages `system` passent dans le paramètre `system=` ; le premier et le dernier message
+  doivent venir de l'utilisateur (Haiku 5.5 refuse une réponse pré-remplie), sinon rien n'est envoyé.
+- Deviennent `LLMUnavailableError` (502) : clé ou SDK absent, erreur réseau ou délai, erreur HTTP de
+  l'API, `stop_reason` `refusal` (Haiku 5.5 n'a pas de modèle de repli côté serveur) ou
+  `max_tokens`, réponse sans texte. Le message d'erreur ne contient jamais la clé.
+- Coût : après chaque appel, `last_usage` (jetons d'entrée et de sortie, et `cost_usd`) ; `usages`
+  garde tous les appels du client (une génération en fait jusqu'à 3). Les jetons de sortie
+  comprennent le raisonnement, facturé comme sortie. Tarifs de Claude Haiku 5.5 (page Pricing,
+  vérifiés le 2 décembre 2026) : 0,10 $ / 0,50 $ par million de jetons d'entrée / de sortie,
+  0,50 $ / 2,50 $ au-delà de 100 000 jetons d'entrée. Autre modèle : `cost_usd` vaut `None`.
+- Tests : `tests/test_generation_real.py`, avec le vrai client du SDK branché sur un transport HTTP
+  simulé (aucun appel réseau) ; sans le SDK, ces tests-là sont sautés.
 
 ## Sortie attendue du LLM (`app/schemas/generation.py`)
 
@@ -195,6 +215,12 @@ Le module **n'écrit rien** dans la liste et ne recalcule pas les manquants : il
 Le membre 4 ne modifie aucun fichier existant. Pour intégrer le module :
 
 - [ ] Ajouter `LLM_PROVIDER=fake` dans `backend/.env.example` (avec le commentaire de la section ci-dessus).
+- [ ] Ajouter le SDK `anthropic` dans `backend/requirements.txt` (testé avec `anthropic==2.16.0`,
+      par exemple `anthropic>=2.16,<3`). Sans lui, `LLM_PROVIDER=real` répond 502
+      « SDK anthropic non installé » ; les tests et `LLM_PROVIDER=fake` fonctionnent sans lui.
+- [ ] `backend/.env.example` : le commentaire de `LLM_PROVIDER` dit encore « real = pas encore
+      branché » ; le remplacer par « real = Claude (SDK anthropic), clé ANTHROPIC_API_KEY requise »
+      et ajouter `LLM_MODEL=claude-haiku-5-5` (facultatif, c'est le défaut).
 - [x] Mentionner `LLM_PROVIDER` et le format de sortie de ce module dans `docs/api-contracts.md`
       (section 7 : remplacer la proposition `/recipes/generate` par un lien vers ce document).
 - [x] Ajouter `httpx2` dans `backend/requirements-dev.txt` : avec une installation neuve
