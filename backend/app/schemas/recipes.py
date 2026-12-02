@@ -70,6 +70,11 @@ class RecipeIngredient(BaseModel):
     unit: Unit
     inventory_item_id: UUID | None
     is_missing: bool
+    lot_removed: bool = Field(
+        default=False,
+        description="Lié à un lot à la création, mais ce lot a été supprimé ou épuisé depuis : "
+                    "la recette n'est plus consommable (can_consume false). is_missing est vrai aussi.",
+    )
     # Quantité actuellement en stock dans le lot lié (null si manquant)
     available_quantity: Quantity | None
 
