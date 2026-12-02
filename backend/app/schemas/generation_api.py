@@ -114,9 +114,17 @@ class GenerationRunSummary(BaseModel):
     recipe_id: UUID | None
     final_errors: list[dict[str, Any]] = Field(description="Erreurs qui ont arrêté la demande (vide si acceptée)")
     attempt_count: int
+    cost_usd: float | None = Field(
+        default=None, description="Coût estimé de toutes les tentatives, en dollars US ; null en mode simulé")
     created_at: datetime
 
 
+class LoggedAttempt(AttemptOut):
+    input_tokens: int | None = None
+    output_tokens: int | None = Field(default=None, description="Raisonnement compris")
+    cost_usd: float | None = Field(default=None, description="Estimation d'après le tarif public du modèle")
+
+
 class GenerationRun(GenerationRunSummary):
-    attempts: list[AttemptOut]
+    attempts: list[LoggedAttempt]
 

@@ -378,3 +378,26 @@ def test_target_trims_dish(api, llm, stock):
     client = use(llm, recipe_json(stock))
     assert api.post(TARGET, json={"dish": "  Quiche  "}).status_code == 200
     assert '"Quiche"' in client.calls[0][-1]["content"]
+
+
+# --- Jetons et coût dans le journal (membre 2) ---------------------------------------
+
+def test_journal_records_tokens_and_cost(api, llm, stock, log_repo):
+    from app.services.llm.real import Usage
+
+    invented = recipe_json(stock, {"item_id": str(uuid.uuid4()), "nom": "Truffe", "quantite": 10,
+                                   "unite": "g", "statut": "disponible"})
+    client = use(llm, invented, recipe_json(stock))
+    # Le vrai client remplit `usages` après chaque appel ; ici on le simule
+    client.usages = [Usage("claude-haiku-5-5", 2000, 400), Usage("claude-haiku-5-5", 2600, 380)]
+    assert api.post(GENERATE, json={}).status_code == 201
+    (run,) = log_repo.runs
+    assert [(a["input_tokens"], a["output_tokens"], a["cost_usd"]) for a in run["attempts"]] == [
+        (2000, 400, 0.0004), (2600, 380, 0.00045)]
+
+
+def test_journal_without_usage_in_fake_mode(api, llm, stock, log_repo):
+    use(llm, recipe_json(stock))
+    api.post(GENERATE, json={})
+    (attempt,) = log_repo.runs[0]["attempts"]
+    assert "input_tokens" not in attempt and "cost_usd" not in attempt

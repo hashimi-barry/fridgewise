@@ -70,7 +70,7 @@ def suggestion(
                    meal_type=meal, available_minutes=body.available_minutes)
     # Demande journalisée : ce que le frontend a envoyé, plus le type de repas déduit de l'heure
     request = {**body.model_dump(mode="json", exclude_none=True), "meal_type": meal.value}
-    journal = _Journal(log, ctx, request)
+    journal = _Journal(log, ctx, request, llm)
     result = _run(llm, ctx, journal)
     recipe = _save(recipes, result.recipe_create, result, journal)
     log_id = journal.write(result, "accepted", recipe_id=recipe["id"])
