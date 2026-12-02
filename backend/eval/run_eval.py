@@ -4,7 +4,7 @@ Même consigne (prompts.py) et mêmes photos pour chaque fournisseur, puis compa
 
     cd backend
     python eval/run_eval.py run --provider oracle --label test-banc
-    python eval/run_eval.py run --provider app.services.extraction.vision:RealVisionClient --label modele-a
+    python eval/run_eval.py run --provider providers:anthropic_haiku --label haiku   # voir providers.py
     python eval/run_eval.py compare ../data/eval/results/modele-a.json ../data/eval/results/modele-b.json
 
 Fournisseurs :
@@ -28,6 +28,7 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # pour --provider providers:<fabrique>
 # L'évaluation n'utilise ni base ni jetons, mais la configuration de l'appli exige ces deux valeurs.
 os.environ.setdefault("DATABASE_URL", "postgresql://unused@localhost/unused")
 os.environ.setdefault("JWT_SECRET", "evaluation-sans-base-0123456789-abcdefghijklmnop")
@@ -149,7 +150,11 @@ def cmd_run(args: argparse.Namespace) -> None:
                         "missed": score.missed, "invented": score.invented, "errors": score.errors})
         if record.status != "ok":
             print(f"  ! {case.photo} : {record.status} {record.detail}")
-    summary = summarize(scores, runs, args.price_in, args.price_out)
+        if record.status == "unavailable" and "Clé absente" in record.detail:
+            raise SystemExit("Arrêt : sans clé, inutile d'essayer les autres photos.")
+    price_in = args.price_in or getattr(client, "price_in", 0.0)
+    price_out = args.price_out or getattr(client, "price_out", 0.0)
+    summary = summarize(scores, runs, price_in, price_out)
     print_summary(args.label, summary)
     out = Path(args.out or EVAL_DIR / "results" / f"{args.label}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
