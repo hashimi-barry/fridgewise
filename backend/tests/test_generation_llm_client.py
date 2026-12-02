@@ -62,10 +62,10 @@ def test_fake_rejects_both_modes():
         FakeLLMClient(["x"], responder=lambda m: "y")
 
 
-# --- Stub réel -------------------------------------------------------------------
+# --- Client réel sans clé (détails : test_generation_real.py) -----------------------
 
-def test_real_stub_is_unavailable_without_network():
-    with pytest.raises(LLMUnavailableError, match="non configuré"):
+def test_real_client_without_key_is_unavailable_without_network():
+    with pytest.raises(LLMUnavailableError, match="Clé absente"):
         RealLLMClient().complete(MESSAGES)
 
 
@@ -75,10 +75,11 @@ def _clients_satisfy_protocol(client: LLMClient) -> str:
     return client.provider
 
 
-@pytest.mark.parametrize(("provider", "cls"), [("fake", FakeLLMClient), ("real", RealLLMClient)])
-def test_make_llm_client(provider, cls):
+@pytest.mark.parametrize(("provider", "cls", "name"),
+                         [("fake", FakeLLMClient, "fake"), ("real", RealLLMClient, "anthropic")])
+def test_make_llm_client(provider, cls, name):
     client = make_llm_client(LLMSettings(_env_file=None, llm_provider=provider))
-    assert isinstance(client, cls) and _clients_satisfy_protocol(client) == provider
+    assert isinstance(client, cls) and _clients_satisfy_protocol(client) == name
 
 
 def test_get_llm_client_reads_environment(monkeypatch):
