@@ -23,7 +23,7 @@ class RecipeRepository(Protocol):
 
 
 _INGREDIENTS_SQL = """
-    select ri.id, ri.position, ri.name, ri.quantity, ri.unit, ri.inventory_item_id,
+    select ri.id, ri.position, ri.name, ri.quantity, ri.unit, ri.inventory_item_id, ri.linked_to_stock,
            i.quantity as stock_quantity, i.unit as stock_unit
     from public.recipe_ingredients ri
     left join public.inventory_items i on i.id = ri.inventory_item_id
@@ -37,6 +37,7 @@ def _assemble(recipe: Row, ingredients: list[Row]) -> Row:
         {
             **{k: ing[k] for k in ("id", "position", "name", "quantity", "unit", "inventory_item_id")},
             "is_missing": ing["inventory_item_id"] is None,
+            "lot_removed": bool(ing.get("linked_to_stock")) and ing["inventory_item_id"] is None,
             "available_quantity": ing["stock_quantity"],
         }
         for ing in ingredients

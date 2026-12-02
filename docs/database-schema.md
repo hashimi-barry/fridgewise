@@ -10,6 +10,7 @@ Source de vérité : `database/migrations/` (PostgreSQL 16 dans Docker, voir `do
 | `0003_shopping_list.sql` | fusion des doublons de la liste d'épicerie (`name_key` + 2 index uniques partiels), `recipes.shopping_list_added_at` |
 | `0004_food_categories.sql` | type `food_category` (liste fermée), conversion des catégories texte existantes (inconnues → `autre`) |
 | `0005_generation_log.sql` | journal des générations (livrable 7) : `generation_runs` et `generation_attempts`, en ajout seul |
+| `0006_recipe_lost_lots.sql` | `recipe_ingredients.linked_to_stock` ; `consume_recipe()` refuse une recette dont un lot lié a été supprimé ou épuisé (B10) |
 
 ## Vue d'ensemble
 
@@ -69,6 +70,7 @@ Index : `(user_id, expiry_date asc nulls last)` pour le tri par péremption.
 |---|---|---|
 | recipe_id | uuid → recipes (cascade) | |
 | inventory_item_id | uuid → inventory_items, null | **null = ingrédient manquant** |
+| linked_to_stock | bool | rempli par un trigger : vrai si lié à un lot à la création, et le reste quand le lot disparaît (`on delete set null`). Vrai avec `inventory_item_id` null = lot supprimé ou épuisé : recette non consommable (0006) |
 | name, quantity, unit | | même unité que le lot lié (vérifié par `POST /recipes`) |
 | position | smallint 0–99 | ordre d'affichage (0002) |
 

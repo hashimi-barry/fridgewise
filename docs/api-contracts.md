@@ -205,15 +205,15 @@ Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`che
   "created_at": "...", "consumed_at": null,
   "ingredients": [
     { "id": "uuid", "position": 0, "name": "Oeufs", "quantity": 4.0, "unit": "unit",
-      "inventory_item_id": "uuid", "is_missing": false, "available_quantity": 6.0 },
+      "inventory_item_id": "uuid", "is_missing": false, "lot_removed": false, "available_quantity": 6.0 },
     { "id": "uuid", "position": 2, "name": "Ciboulette", "quantity": 10.0, "unit": "g",
-      "inventory_item_id": null, "is_missing": true, "available_quantity": null } ],
+      "inventory_item_id": null, "is_missing": true, "lot_removed": false, "available_quantity": null } ],
   "missing_count": 1, "can_consume": true }
 ```
 
 - `available_quantity` : ce qu'il reste **maintenant** dans le lot. Le stock peut avoir changé depuis l'enregistrement.
 - `can_consume` : `true` si `/consume` réussirait maintenant. Le frontend s'en sert pour activer le bouton « J'ai préparé ce repas ».
-- Si un lot lié est supprimé de l'inventaire, son ingrédient devient manquant (`is_missing: true`).
+- Si un lot lié est supprimé de l'inventaire, ou épuisé par une autre recette, son ingrédient devient manquant (`is_missing: true`) **et** `lot_removed: true` : la recette n'est plus consommable (`can_consume: false`, `/consume` → 409). À distinguer d'un ingrédient manquant dès le départ (`lot_removed: false`), qui est à acheter et ne bloque pas la consommation. Le frontend peut afficher « Œufs : lot épuisé depuis la proposition ».
 
 `RecipeSummary` (liste) : `id`, `title`, `status`, `prep_minutes`, `created_at`, `consumed_at`, `ingredient_count`, `missing_count`.
 
@@ -228,10 +228,10 @@ Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`che
 | Erreur | Cas |
 |---|---|
 | 404 | Recette inexistante ou d'un autre utilisateur |
-| 409 | Recette déjà consommée ou rejetée ; stock insuffisant ; lot supprimé entre-temps |
+| 409 | Recette déjà consommée ou rejetée ; stock insuffisant ; lot lié supprimé ou épuisé depuis la proposition (`lot_removed`) |
 | 422 | Unité de l'ingrédient ≠ unité du lot |
 
-**Tout ou rien :** si une seule ligne échoue, aucun stock n'est modifié. Les ingrédients manquants sont ignorés. Un lot qui tombe à 0 est supprimé de l'inventaire ; le mouvement reste dans l'historique.
+**Tout ou rien :** si une seule ligne échoue, aucun stock n'est modifié. Les ingrédients manquants dès le départ sont ignorés ; un lot disparu depuis la proposition bloque la consommation. Un lot qui tombe à 0 est supprimé de l'inventaire ; le mouvement reste dans l'historique.
 
 ### `POST /recipes/{id}/discard`
 

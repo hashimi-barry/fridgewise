@@ -97,3 +97,14 @@ def test_schema_normalizes_units():
 def test_schema_rejects(overrides):
     with pytest.raises(ValidationError):
         RecipeCreate.model_validate(_body(**overrides))
+
+
+def test_can_consume_refuses_a_lost_lot():
+    """B10 : lié à un lot à la création, puis lot supprimé ou épuisé (inventory_item_id passé à null)."""
+    lost = {"inventory_item_id": None, "linked_to_stock": True, "quantity": 3, "unit": "unit",
+            "stock_quantity": None, "stock_unit": None}
+    to_buy = {"inventory_item_id": None, "linked_to_stock": False, "quantity": 5, "unit": "g",
+              "stock_quantity": None, "stock_unit": None}
+    assert can_consume("proposed", [lost]) is False
+    assert can_consume("proposed", [to_buy]) is True  # manquant dès le départ : à acheter, pas bloquant
+    assert can_consume("proposed", [to_buy, lost]) is False
