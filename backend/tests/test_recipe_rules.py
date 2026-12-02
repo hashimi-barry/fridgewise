@@ -108,3 +108,16 @@ def test_can_consume_refuses_a_lost_lot():
     assert can_consume("proposed", [lost]) is False
     assert can_consume("proposed", [to_buy]) is True  # manquant dès le départ : à acheter, pas bloquant
     assert can_consume("proposed", [to_buy, lost]) is False
+
+
+def test_schema_keeps_llm_details():
+    body = RecipeCreate.model_validate(_body(
+        justification="  Les épinards périment demain ",
+        ingredients=[{"name": "Ciboulette", "quantity": 5, "unit": "g", "optional": True, "substitute": " Persil "}]))
+    assert body.justification == "Les épinards périment demain"
+    assert (body.ingredients[0].optional, body.ingredients[0].substitute) == (True, "Persil")
+    with pytest.raises(ValidationError):
+        RecipeCreate.model_validate(_body(ingredients=[{"name": "X", "quantity": 1, "unit": "g",
+                                                         "substitute": "y" * 121}]))
+    with pytest.raises(ValidationError):
+        RecipeCreate.model_validate(_body(justification="z" * 1001))

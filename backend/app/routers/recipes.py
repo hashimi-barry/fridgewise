@@ -2,6 +2,7 @@
 
 Cycle de vie : proposed --(POST /consume)--> consumed
                        \\--(POST /discard)--> discarded
+Note de 1 à 5 : PUT /rating, sur une recette proposée ou consommée.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from fastapi import APIRouter, Depends, Query, status
 from app.deps import get_recipe_repo
 from app.errors import AppError
 from app.repositories.recipes import RecipeRepository
-from app.schemas.recipes import Recipe, RecipeCreate, RecipeStatus, RecipeSummary
+from app.schemas.recipes import Recipe, RecipeCreate, RecipeRating, RecipeStatus, RecipeSummary
 
 router = APIRouter(prefix="/api/v1/recipes", tags=["recipes"])
 
@@ -59,6 +60,18 @@ def get_recipe(recipe_id: UUID, repo: RecipeRepository = Depends(get_recipe_repo
 def discard_recipe(recipe_id: UUID, repo: RecipeRepository = Depends(get_recipe_repo)) -> dict:
     """L'utilisateur refuse la proposition. Le stock n'est pas touché."""
     recipe = repo.discard(recipe_id)
+    if recipe is None:
+        raise _not_found()
+    return recipe
+
+
+@router.put("/{recipe_id}/rating", response_model=Recipe)
+def rate_recipe(recipe_id: UUID, body: RecipeRating, repo: RecipeRepository = Depends(get_recipe_repo)) -> dict:
+    """Note de l'utilisateur, de 1 à 5 ; `{"rating": null}` efface la note.
+
+    Une nouvelle note remplace l'ancienne. 409 `conflict` si la recette a été rejetée.
+    """
+    recipe = repo.rate(recipe_id, body.rating)
     if recipe is None:
         raise _not_found()
     return recipe

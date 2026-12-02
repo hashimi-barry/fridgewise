@@ -20,10 +20,12 @@ class RecipeRepository(Protocol):
     def list(self, *, status: str | None, limit: int) -> list[Row]: ...
     def get(self, recipe_id: UUID) -> Row | None: ...
     def discard(self, recipe_id: UUID) -> Row | None: ...
+    def rate(self, recipe_id: UUID, rating: int | None) -> Row | None: ...
 
 
 _INGREDIENTS_SQL = """
     select ri.id, ri.position, ri.name, ri.quantity, ri.unit, ri.inventory_item_id, ri.linked_to_stock,
+           ri.optional, ri.substitute,
            i.quantity as stock_quantity, i.unit as stock_unit
     from public.recipe_ingredients ri
     left join public.inventory_items i on i.id = ri.inventory_item_id
@@ -39,6 +41,8 @@ def _assemble(recipe: Row, ingredients: list[Row]) -> Row:
             "is_missing": ing["inventory_item_id"] is None,
             "lot_removed": bool(ing.get("linked_to_stock")) and ing["inventory_item_id"] is None,
             "available_quantity": ing["stock_quantity"],
+            "optional": ing["optional"],
+            "substitute": ing["substitute"],
         }
         for ing in ingredients
     ]
@@ -57,7 +61,8 @@ class PgRecipeRepository:
 
     def _load(self, cur: Cursor, recipe_id: UUID) -> Row | None:
         recipe = cur.execute(
-            "select id, title, servings, prep_minutes, instructions, status, created_at, consumed_at "
+            "select id, title, servings, prep_minutes, instructions, status, created_at, consumed_at, "
+            "justification, rating, rated_at "
             "from public.recipes where id = %s and user_id = auth.uid()",
             (recipe_id,),
         ).fetchone()
@@ -72,9 +77,14 @@ class PgRecipeRepository:
             profile = cur.execute(
                 "select excluded_ingredients from public.profiles where id = auth.uid()"
             ).fetchone()
-            problems = find_excluded_ingredients(
-                [i["name"] for i in ingredients], profile["excluded_ingredients"] if profile else []
-            )
+            excluded = profile["excluded_ingredients"] if profile else []
+            problems = find_excluded_ingredients([i["name"] for i in ingredients], excluded)
+            # Un substitut conseillé ne doit pas non plus être un ingrédient exclu
+            subs = [(n, i["substitute"]) for n, i in enumerate(ingredients) if i.get("substitute")]
+            for problem in find_excluded_ingredients([sub for _, sub in subs], excluded):
+                index = int(problem["field"].split(".")[1])
+                problems.append({**problem, "field": f"ingredients.{subs[index][0]}.substitute",
+                                 "message": problem["message"] + " (substitut)"})
 
             # 2. Lots référencés : à l'utilisateur, même unité, stock suffisant.
             #    FOR SHARE : personne ne peut modifier ces lots avant la fin de la transaction.
@@ -94,19 +104,20 @@ class PgRecipeRepository:
                 raise AppError(422, "invalid_recipe", "Recette refusée par les règles de validation", problems)
 
             recipe_id = cur.execute(
-                "insert into public.recipes (title, servings, prep_minutes, instructions, llm_payload) "
-                "values (%s, %s, %s, %s, %s) returning id",
+                "insert into public.recipes (title, servings, prep_minutes, instructions, justification, llm_payload) "
+                "values (%s, %s, %s, %s, %s, %s) returning id",
                 (recipe["title"], recipe["servings"], recipe["prep_minutes"],
-                 Jsonb(recipe["instructions"]),
+                 Jsonb(recipe["instructions"]), recipe.get("justification"),
                  Jsonb(recipe["llm_payload"]) if recipe["llm_payload"] is not None else None),
             ).fetchone()["id"]
 
             for position, ing in enumerate(ingredients):
                 cur.execute(
                     "insert into public.recipe_ingredients "
-                    "(recipe_id, inventory_item_id, name, quantity, unit, position) "
-                    "values (%s, %s, %s, %s, %s, %s)",
-                    (recipe_id, ing["inventory_item_id"], ing["name"], ing["quantity"], ing["unit"], position),
+                    "(recipe_id, inventory_item_id, name, quantity, unit, position, optional, substitute) "
+                    "values (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    (recipe_id, ing["inventory_item_id"], ing["name"], ing["quantity"], ing["unit"], position,
+                     ing.get("optional", False), ing.get("substitute")),
                 )
             return self._load(cur, recipe_id)
 
@@ -147,4 +158,22 @@ class PgRecipeRepository:
             if row["status"] != "proposed":
                 raise AppError(409, "conflict", f"Recette non modifiable (statut actuel : {row['status']})")
             cur.execute("update public.recipes set status = 'discarded' where id = %s", (recipe_id,))
+            return self._load(cur, recipe_id)
+
+    def rate(self, recipe_id: UUID, rating: int | None) -> Row | None:
+        """Note (1 à 5) ou efface la note. 404 si absente, 409 si la recette a été rejetée."""
+        with self._db.as_user(self._user_id) as cur:
+            row = cur.execute(
+                "select status from public.recipes where id = %s and user_id = auth.uid() for update",
+                (recipe_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            if row["status"] == "discarded":
+                raise AppError(409, "conflict", "Une recette rejetée ne se note pas")
+            cur.execute(
+                "update public.recipes set rating = %s, rated_at = case when %s::smallint is null then null "
+                "else now() end where id = %s",
+                (rating, rating, recipe_id),
+            )
             return self._load(cur, recipe_id)

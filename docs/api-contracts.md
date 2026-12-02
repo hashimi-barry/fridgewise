@@ -158,6 +158,7 @@ Cycle de vie : `proposed` → `consumed` (via `/consume`) ou `discarded` (via `/
 | GET | `/recipes/{id}` | Détail, avec le stock actuel de chaque ingrédient | 200 `Recipe` |
 | POST | `/recipes/{id}/consume` | L'utilisateur a préparé la recette : décrément du stock, tout ou rien | 200 |
 | POST | `/recipes/{id}/discard` | L'utilisateur refuse la proposition ; le stock n'est pas touché | 200 `Recipe` |
+| PUT | `/recipes/{id}/rating` | Note de 1 à 5 : `{"rating": 4}` ; `{"rating": null}` l'efface ; une nouvelle note remplace l'ancienne. 409 `conflict` si la recette est rejetée | 200 `Recipe` |
 
 ### Entrée — `RecipeCreate`
 
@@ -167,13 +168,17 @@ Cycle de vie : `proposed` → `consumed` (via `/consume`) ou `discarded` (via `/
   "ingredients": [
     { "name": "Oeufs",     "quantity": 4,   "unit": "unit", "inventory_item_id": "uuid-du-lot" },
     { "name": "Épinards",  "quantity": 0.1, "unit": "kg",   "inventory_item_id": "uuid-du-lot" },
-    { "name": "Ciboulette","quantity": 10,  "unit": "g",    "inventory_item_id": null } ],
+    { "name": "Ciboulette","quantity": 10,  "unit": "g",    "inventory_item_id": null,
+      "optional": true, "substitute": "Persil séché" } ],
+  "justification": "Les épinards périment demain",
   "llm_payload": { "model": "...", "raw": "..." } }
 ```
 
 - `instructions` : 1 à 50 étapes ; `ingredients` : 1 à 50, **l'ordre est conservé**.
 - `inventory_item_id` : le lot du stock utilisé (son `id` dans `GET /inventory`). `null` = ingrédient manquant, à acheter.
 - Unités converties comme pour l'inventaire (0,1 kg → 100 g). Pour un ingrédient lié, l'unité **après conversion** doit être celle du lot.
+- `optional` (défaut `false`) : ingrédient facultatif, la recette se fait sans. `substitute` (optionnel, 1 à 120 caractères) : remplacement conseillé, en texte, sans lot lié ; il est lui aussi contrôlé contre les ingrédients exclus.
+- `justification` (optionnelle, 1 à 1000 caractères) : « Pourquoi cette recette ? », écrite par le LLM.
 - `llm_payload` (optionnel, max. 64 Ko) : la sortie brute du LLM, gardée pour le débogage et la présentation. Elle n'est pas renvoyée par l'API.
 
 ### Règles vérifiées par le backend avant l'enregistrement
@@ -191,7 +196,7 @@ Tout est vérifié dans une seule transaction. Au moindre problème, **rien n'es
 | `item_not_found` | Le lot n'existe pas ou appartient à un autre utilisateur |
 | `unit_mismatch` | Unité de l'ingrédient ≠ unité du lot |
 | `insufficient_stock` | Quantité demandée > stock. Si un lot sert à deux ingrédients, les quantités sont additionnées |
-| `excluded_ingredient` | Le nom contient un terme de `excluded_ingredients` du profil. Majuscules, accents et pluriel simple ignorés |
+| `excluded_ingredient` | Le nom, ou le substitut (`field` : `ingredients.N.substitute`), contient un terme de `excluded_ingredients` du profil. Majuscules, accents et pluriel simple ignorés |
 
 Le contrôle des ingrédients exclus est un **filet de sécurité**, pas une garantie. Il ne connaît pas les synonymes (« cacahuète » ne correspond pas à « arachide »). Il peut aussi être trop strict : « lait de coco » est refusé si « lait » est exclu. Le service de génération doit donc déjà respecter les exclusions dans son prompt. En cas de 422, le membre 4 peut corriger la recette ou en générer une autre à partir de `details`.
 
@@ -205,9 +210,12 @@ Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`che
   "created_at": "...", "consumed_at": null,
   "ingredients": [
     { "id": "uuid", "position": 0, "name": "Oeufs", "quantity": 4.0, "unit": "unit",
-      "inventory_item_id": "uuid", "is_missing": false, "lot_removed": false, "available_quantity": 6.0 },
+      "inventory_item_id": "uuid", "is_missing": false, "lot_removed": false, "available_quantity": 6.0,
+      "optional": false, "substitute": null },
     { "id": "uuid", "position": 2, "name": "Ciboulette", "quantity": 10.0, "unit": "g",
-      "inventory_item_id": null, "is_missing": true, "lot_removed": false, "available_quantity": null } ],
+      "inventory_item_id": null, "is_missing": true, "lot_removed": false, "available_quantity": null,
+      "optional": true, "substitute": "Persil séché" } ],
+  "justification": "Les épinards périment demain", "rating": null, "rated_at": null,
   "missing_count": 1, "can_consume": true }
 ```
 
@@ -345,7 +353,7 @@ min(`available_minutes`, `max_prep_minutes` du profil). Ensuite : `/recipes/{id}
 
 ```json
 // Entrée
-{ "dish": "Pâtes à la crème", "available_minutes": 45 }
+{ "dish": "Pâtes à la crème", "available_minutes": 45 }   // dish : espaces retirés, puis 1 à 200 caractères
 // Sortie
 { "complete": false, "recipe": null,
   "classification": { "available": [ … ], "missing_required": [ { "name": "Crème 35 %", "quantity": 200.0,
