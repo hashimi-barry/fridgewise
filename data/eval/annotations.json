@@ -1,0 +1,23 @@
+{
+  "_aide": "Une entrée par photo. quantity/unit : ce qui est lisible sur la photo (kg, L, etc. sont convertis en g, ml). Mettre null si illisible ou absent : le modèle doit alors signaler au lieu de deviner. expiry_date : seulement si imprimée sur la photo.",
+  "photos": [
+    {
+      "photo": "exemple_recu_01.jpg",
+      "kind": "recu",
+      "note": "Exemple fictif : à remplacer par de vraies photos annotées.",
+      "items": [
+        {"name": "Yogourt grec", "quantity": 750, "unit": "g", "expiry_date": null},
+        {"name": "Lait 2 %", "quantity": 2, "unit": "L", "expiry_date": null},
+        {"name": "Pain", "quantity": null, "unit": null, "expiry_date": null}
+      ]
+    },
+    {
+      "photo": "exemple_emballage_01.jpg",
+      "kind": "emballage",
+      "note": "Exemple fictif : date de péremption imprimée.",
+      "items": [
+        {"name": "Fromage cheddar", "quantity": 400, "unit": "g", "expiry_date": "2026-12-20"}
+      ]
+    }
+  ]
+}
