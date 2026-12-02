@@ -317,7 +317,7 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 | Sortie du modèle inutilisable | 422 | `extraction_failed` |
 | Service de vision indisponible | 502 | `llm_unavailable` |
 
-### Génération — `POST /recipes/generate` et `POST /recipes/target` (membres 2 et 4) — **implémenté**
+### Génération — `POST /recipes/generate`, `/recipes/target` et `/recipes/suggestion` (membres 2 et 4) — **implémenté**
 
 Format de sortie du LLM, règles du validateur et boucle de régénération : voir [`generation.md`](generation.md).
 Le fournisseur se choisit avec la variable `LLM_PROVIDER` (`fake` par défaut : aucun appel réseau).
@@ -334,7 +334,7 @@ complète dans une transaction).
 // Sortie
 { "recipe": { /* Recipe, section 4 : id, status "proposed", ingredients… */ },
   "meal_type": "souper",
-  "generation": { "provider": "fake", "prompt_version": "v1",
+  "generation": { "provider": "fake", "prompt_version": "v2",
                   "attempts": [ { "attempt": 1, "raw_output": "{…}", "accepted": true, "errors": [] } ] } }
 ```
 
@@ -358,6 +358,21 @@ min(`available_minutes`, `max_prep_minutes` du profil). Ensuite : `/recipes/{id}
   manquants facultatifs à la liste : `POST /shopping-list/from-recipe/{recipe.id}`.
 - `complete: false` : **rien n'est enregistré** ; `shopping_list` est à afficher, l'ajout se fait article par
   article (`POST /shopping-list`).
+
+**`POST /recipes/suggestion`** → `201` (membre 4)
+
+Comme `/generate`, mais le type de repas n'est pas demandé : il est déduit de l'heure locale
+(fuseau `APP_TIMEZONE`, America/Toronto par défaut). Plages horaires et choix de POST : voir
+[`generation.md`](generation.md#suggestion-selon-lheure-suggestionpy) (proposition à valider par l'équipe).
+
+```json
+// Entrée (facultative, corps vide accepté)
+{ "available_minutes": 30 }
+// Sortie : celle de /generate, avec meal_type = type déduit de l'heure
+{ "recipe": { … }, "meal_type": "dejeuner", "generation": { … } }
+```
+
+Mêmes erreurs que `/generate`. Journal : `mode = 'suggestion'`, et `request` contient le `meal_type` déduit.
 
 **Erreurs** (format commun) :
 

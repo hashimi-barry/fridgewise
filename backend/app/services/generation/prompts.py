@@ -20,7 +20,7 @@ from typing import Any
 from app.services.generation.validator import GenerationContext, Problem
 from app.services.llm.client import Message
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 _BLOCK_OPEN, _BLOCK_CLOSE = "<donnees>", "</donnees>"
 _BLOCK = re.compile(re.escape(_BLOCK_OPEN) + r"\s*(.*?)\s*" + re.escape(_BLOCK_CLOSE), re.DOTALL)
@@ -40,6 +40,8 @@ RÈGLES
    N'invente jamais d'item_id. Quantité utilisée ≤ « quantite » du lot, dans la même unité que le lot.
 2. Priorité anti-gaspillage : l'inventaire est trié par date de péremption. Utilise en priorité les aliments
    « expiring_soon » (périment dans 3 jours ou moins). N'utilise pas les aliments « expired ».
+   « unknown » (aucune date, par ex. produit ajouté par photo) : ni urgent ni périmé ; utilisable,
+   mais jamais en priorité et jamais présenté comme « périme bientôt » dans « justification ».
 3. Unités : uniquement "g", "ml" ou "unit" (pièces). Pas de « pincée », « tasse », « c. à soupe ».
 4. Exclusions (« ingredients_exclus ») : n'utilise JAMAIS ces ingrédients, ni leurs synonymes, ni les produits
    qui en contiennent ou en dérivent (ex. pour « arachide » : cacahuète, beurre d'arachide, huile d'arachide).

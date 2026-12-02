@@ -84,12 +84,18 @@ insiste donc sur les synonymes et dérivés.
 
 ## Prompt et boucle de régénération
 
-**Prompt** (`app/services/generation/prompts.py`, version `PROMPT_VERSION = "v1"`) :
+**Prompt** (`app/services/generation/prompts.py`, version `PROMPT_VERSION = "v2"`) :
 - message système : règles fixes (item_id recopiés, priorité `expiring_soon`, pas d'aliment `expired`,
+  aliment `unknown` (sans date, ex. ajouté par photo) utilisable mais jamais prioritaire,
   unités `g`/`ml`/`unit`, exclusions **avec synonymes et dérivés**, préférences, temps, type de repas,
   portions, statuts, `manquant_obligatoire` réservé à `/target`, « oe » au lieu de « œ », format JSON) ;
 - message utilisateur : un seul bloc `<donnees>…</donnees>` en JSON (demande, profil, inventaire trié
-  par péremption avec `jours_avant_peremption` et `statut_peremption`).
+  par péremption avec `jours_avant_peremption` et `statut_peremption`). Les aliments sans date
+  arrivent en dernier (`order by expiry_date asc nulls last` dans `GET /inventory`), avec
+  `jours_avant_peremption: null` et `statut_peremption: "unknown"`.
+
+`v2` (27 nov.) : règle 2 précisée pour les aliments `unknown`. `prompt_version` étant enregistré
+avec chaque génération, les résultats `v1` et `v2` restent comparables séparément.
 
 **Injection de prompt** : les textes de l'utilisateur (noms, exclusions, préférences, plat) ne vont
 jamais dans le message système ; dans le bloc, `<` et `>` sont encodés (`<`) pour qu'un nom
@@ -133,6 +139,40 @@ aliments non périmés dans l'ordre de péremption. Il ignore volontairement exc
 - `complete` = aucun `missing_required` → `recipe_create` est le corps de `POST /recipes` à enregistrer.
 - `shopping_list` = `shopping_needs` (membre 2) sur les ingrédients validés : manquants entiers, plus
   le manque éventuel des lots liés. Affichage seulement.
+
+## Suggestion selon l'heure (`suggestion.py`)
+
+**`POST /api/v1/recipes/suggestion`** → `201` : comme `/generate`, mais le type de repas n'est pas
+demandé, il est déduit de l'heure locale. Entrée facultative : `{ "available_minutes": 30 }` (corps
+vide accepté). Sortie : celle de `/generate` (`recipe`, `meal_type` = type choisi, `generation`).
+Mêmes erreurs : `generation_failed` (422), `llm_unavailable` (502), `invalid_recipe` (422).
+
+> **Proposition à valider par l'équipe** (décision en attente) — plages horaires :
+>
+> | Heure locale | `meal_type` |
+> |---|---|
+> | 5 h à 10 h 59 | `dejeuner` |
+> | 11 h à 14 h 59 | `diner` |
+> | 17 h à 20 h 59 | `souper` |
+> | 15 h à 16 h 59, 21 h à 4 h 59 | `collation` |
+>
+> Tout est dans la constante `MEAL_HOURS` de `app/services/generation/suggestion.py` (heures de début
+> et de fin incluses) : c'est le seul endroit à modifier.
+
+- **Fuseau** : `app_timezone` (`America/Toronto` par défaut), lu par `local_now()`. Un instant sans
+  fuseau est refusé. Amélioration prévue : l'heure locale envoyée par le frontend.
+- **POST et non GET** : la route appelle le LLM et **enregistre** une recette ; elle n'est ni sûre ni
+  idempotente (deux appels = deux recettes). Un `GET /recipes/suggestion` tombe sur
+  `GET /recipes/{recipe_id}` et reçoit `422 validation_error` (« suggestion » n'est pas un UUID),
+  sans rien générer.
+- **Réutilisation** : `app/routers/suggestion.py` importe `_context`, `_Journal`, `_run` et `_save` de
+  `app/routers/generation.py` (membre 2) au lieu de les réécrire.
+- **Journal** (livrable 7, migration 0005) : chaque suggestion, réussie ou non, est enregistrée avec
+  `mode = 'suggestion'` ; `request` contient `available_minutes` s'il est envoyé et le `meal_type`
+  **déduit de l'heure** (il n'est pas envoyé par le frontend, mais il faut le garder pour le rapport).
+  La réponse contient `generation.log_id`.
+- Tests : `tests/test_generation_suggestion.py` (plages, fuseau, boucle) et
+  `tests/test_generation_suggestion_api.py` (route, montée sur l'application de test).
 
 ## Liste d'épicerie
 
@@ -195,4 +235,18 @@ Remarque issue de la PR #4 (liste d'épicerie) :
 
 - [x] Routeur `app/routers/generation.py` (`POST /recipes/generate`, `POST /recipes/target`)
       inclus dans `main.py` ; tests : `tests/test_generation_api.py`.
-- [ ] `/suggestion` : déclencheur selon l'heure (correspondance heure → type de repas à décider).
+- [x] `/suggestion` : déclencheur selon l'heure — fait par le membre 4 (`app/routers/suggestion.py`,
+      plages à valider par l'équipe, voir « Suggestion selon l'heure »).
+- [x] Inclure le routeur de suggestion dans `main.py` : `from app.routers import suggestion`, puis
+      `app.include_router(suggestion.router)`. Le test `tests/test_generation_suggestion_api.py`
+      fonctionne avant comme après (il ne monte le routeur que s'il est absent).
+- [x] Après la fusion de la PR #16 (journal) : `app/routers/suggestion.py` passe le `_Journal` à
+      `_run` et `_save` ; les suggestions sont journalisées avec `mode = 'suggestion'` (membre 4).
+- [x] PR #16, `tests/test_generation_api.py::test_journal_accepted_with_recipe` échouera après
+      fusion : il vérifie `run["prompt_version"] == "v1"` en dur, alors que `PROMPT_VERSION` vaut
+      maintenant `"v2"` (règle des aliments `unknown`, voir « Prompt et boucle de régénération »).
+      Erreur obtenue : `AssertionError: 'v2' == 'v1'`. Correctif proposé : comparer à la constante,
+      `from app.services.generation.prompts import PROMPT_VERSION` puis
+      `run["prompt_version"] == PROMPT_VERSION`, pour que le test ne casse plus à chaque version du prompt.
+- [x] `docs/api-contracts.md`, section 7 : ajouter `POST /recipes/suggestion` (lien vers la section
+      ci-dessus) ; l'exemple `"prompt_version": "v1"` est maintenant `"v2"`.
