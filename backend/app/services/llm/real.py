@@ -30,6 +30,7 @@ EFFORT = "low"
 MAX_TOKENS = 4000
 TIMEOUT_S = 60.0
 MAX_RETRIES = 2  # nouvelles tentatives du SDK (connexion, 408, 409, 429, 5xx)
+PROVIDER_MAX_LENGTH = 40  # contrainte de generation_runs.provider
 
 # Tarifs de Claude Haiku 5.5, en dollars US par million de jetons
 # (docs.claude.com, page Pricing, vérifiés le 2 décembre 2026).
@@ -81,7 +82,7 @@ def read_response(response: Any) -> str:
 
 
 class RealLLMClient:
-    provider = "anthropic"
+    provider = "anthropic"  # remplacé par instance : « anthropic/<modèle> »
 
     def __init__(
         self,
@@ -91,6 +92,9 @@ class RealLLMClient:
         client: Any | None = None,
     ) -> None:
         self.model = model
+        # Enregistré dans generation_runs.provider (texte de 1 à 40 caractères, migration 0005) :
+        # le journal garde ainsi le modèle qui a produit chaque recette.
+        self.provider = f"anthropic/{model}"[:PROVIDER_MAX_LENGTH]
         self._api_key = api_key
         self._client = client  # injecté par les tests ; sinon créé au premier appel
         self.last_usage: Usage | None = None

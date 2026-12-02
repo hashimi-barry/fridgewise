@@ -76,7 +76,8 @@ def _clients_satisfy_protocol(client: LLMClient) -> str:
 
 
 @pytest.mark.parametrize(("provider", "cls", "name"),
-                         [("fake", FakeLLMClient, "fake"), ("real", RealLLMClient, "anthropic")])
+                         [("fake", FakeLLMClient, "fake"),
+                          ("real", RealLLMClient, "anthropic/claude-haiku-5-5")])
 def test_make_llm_client(provider, cls, name):
     client = make_llm_client(LLMSettings(_env_file=None, llm_provider=provider))
     assert isinstance(client, cls) and _clients_satisfy_protocol(client) == name

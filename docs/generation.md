@@ -47,11 +47,11 @@ validateur (régénération) ; seule une absence de réponse donne 502.
   comprennent le raisonnement, facturé comme sortie. Tarifs de Claude Haiku 5.5 (page Pricing,
   vérifiés le 2 décembre 2026) : 0,10 $ / 0,50 $ par million de jetons d'entrée / de sortie,
   0,50 $ / 2,50 $ au-delà de 100 000 jetons d'entrée. Autre modèle : `cost_usd` vaut `None`.
-- Journal : `provider` vaut `anthropic` (le client simulé : `fake`). La colonne
-  `generation_runs.provider` (migration 0005) accepte tout texte de 1 à 40 caractères, sans liste de
-  valeurs, et l'API la renvoie telle quelle (`str`). Le modèle (`LLM_MODEL`) n'est **pas** enregistré :
-  ni colonne dans `generation_runs`, ni champ dans la réponse. Les jetons et le coût non plus
-  (seulement dans `last_usage` / `usages`, en mémoire).
+- Journal : `provider` vaut `anthropic/<LLM_MODEL>`, par exemple `anthropic/claude-haiku-5-5`
+  (le client simulé : `fake`), coupé à 40 caractères. La colonne `generation_runs.provider`
+  (migration 0005) accepte tout texte de 1 à 40 caractères, sans liste de valeurs, et l'API la
+  renvoie telle quelle (`str`) : le modèle est donc enregistré sans migration. Les jetons et le coût
+  ne le sont pas (seulement dans `last_usage` / `usages`, en mémoire).
 - Tests : `tests/test_generation_real.py`, avec le vrai client du SDK branché sur un transport HTTP
   simulé (aucun appel réseau) ; sans le SDK, ces tests-là sont sautés.
 
@@ -226,9 +226,8 @@ Le membre 4 ne modifie aucun fichier existant. Pour intégrer le module :
 - [ ] `backend/.env.example` : le commentaire de `LLM_PROVIDER` dit encore « real = pas encore
       branché » ; le remplacer par « real = Claude (SDK anthropic), clé ANTHROPIC_API_KEY requise »
       et ajouter `LLM_MODEL=claude-haiku-5-5` (facultatif, c'est le défaut).
-- [ ] À décider : enregistrer le modèle (et éventuellement les jetons) dans le journal. Aujourd'hui
-      `generation_runs` ne garde que `provider` (`anthropic`) : on ne saura pas plus tard quel modèle
-      a produit une recette si `LLM_MODEL` change.
+- [ ] À décider : enregistrer les jetons et le coût de chaque tentative dans le journal (le modèle
+      l'est déjà, dans `provider` : `anthropic/claude-haiku-5-5`).
 - [x] Mentionner `LLM_PROVIDER` et le format de sortie de ce module dans `docs/api-contracts.md`
       (section 7 : remplacer la proposition `/recipes/generate` par un lien vers ce document).
 - [x] Ajouter `httpx2` dans `backend/requirements-dev.txt` : avec une installation neuve

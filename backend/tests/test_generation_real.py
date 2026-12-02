@@ -56,6 +56,28 @@ def test_factory_passes_key_and_model():
     assert isinstance(client, RealLLMClient) and client.model == "claude-x" and client._api_key == "k"
 
 
+def test_provider_records_the_model():
+    assert RealLLMClient().provider == "anthropic/claude-haiku-5-5"
+    assert RealLLMClient(model="claude-sonnet-5-5").provider == "anthropic/claude-sonnet-5-5"
+
+
+def test_provider_fits_the_journal_column():
+    # generation_runs.provider : 1 à 40 caractères (migration 0005)
+    provider = RealLLMClient(model="claude-" + "x" * 60).provider
+    assert len(provider) == 40 and provider.startswith("anthropic/claude-")
+
+
+def test_provider_goes_into_the_journal():
+    """Ce que la boucle transmet au journal (GenerationResult.provider)."""
+    from app.services.generation.loop import generate_recipe
+    from app.services.generation.validator import GenerationContext
+
+    llm = RealLLMClient(client=object())
+    llm.complete = lambda messages: "pas du json"  # aucun appel : réponse rejetée par le parsing
+    result = generate_recipe(llm, GenerationContext(stock={}), max_retries=0)
+    assert result.provider == "anthropic/claude-haiku-5-5"
+
+
 @pytest.mark.parametrize("key", [None, ""])
 def test_missing_key_fails_before_any_network(key):
     with pytest.raises(LLMUnavailableError, match="Clé absente"):
