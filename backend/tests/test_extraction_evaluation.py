@@ -40,6 +40,8 @@ def result(*items: dict):
 def test_normalize_name_ignores_accents_case_and_punctuation():
     assert normalize_name("Lait 2 %") == normalize_name("lait 2%") == "lait 2"
     assert normalize_name("Crème fraîche") == "creme fraiche"
+    assert normalize_name("Œufs") == normalize_name("oeufs") == "oeufs"  # ligature œ
+    assert normalize_name("Bœuf haché") == "boeuf hache"
 
 
 def test_name_similarity_tolerates_small_differences_only():

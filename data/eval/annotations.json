@@ -1,22 +1,594 @@
 {
-  "_aide": "Une entrée par photo. quantity/unit : ce qui est lisible sur la photo (kg, L, etc. sont convertis en g, ml). Mettre null si illisible ou absent : le modèle doit alors signaler au lieu de deviner. expiry_date : seulement si imprimée sur la photo.",
+  "_aide": "Une entrée par photo. quantity/unit : ce qui est lisible sur la photo (kg, L, etc. sont convertis en g, ml ; les pièces sont « unit »). Mettre null si illisible ou absent : le modèle doit alors signaler au lieu de deviner. expiry_date : seulement si imprimée sur la photo ; une date sans année prend l'année la plus proche dans le futur. Format multiple N x V : quantité = total. Reçus : ne garder que les produits alimentaires et boissons (ni frais, consignes, timbres, soins personnels) ; une ligne du reçu = un produit, même répétée.",
   "photos": [
     {
-      "photo": "exemple_recu_01.jpg",
+      "photo": "recu_01.jpg",
       "kind": "recu",
-      "note": "Exemple fictif : à remplacer par de vraies photos annotées.",
+      "note": "Maxi Chicoutimi, 2025-12-12. Non alimentaire exclu : lotion (soins personnels). Deux lignes d'œufs, trois lignes de pilons : chacune compte.",
       "items": [
-        {"name": "Yogourt grec", "quantity": 750, "unit": "g", "expiry_date": null},
-        {"name": "Lait 2 %", "quantity": 2, "unit": "L", "expiry_date": null},
-        {"name": "Pain", "quantity": null, "unit": null, "expiry_date": null}
+        {
+          "name": "Mayonnaise",
+          "quantity": 890,
+          "unit": "ml",
+          "expiry_date": null
+        },
+        {
+          "name": "Œufs",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Œufs",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Oignons",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Bananes",
+          "quantity": 0.9,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Aubergine",
+          "quantity": 1.745,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Tomates Roma",
+          "quantity": 0.715,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Pilons de poulet",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Pilons de poulet",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Pilons de poulet",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Pain",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        }
       ]
     },
     {
-      "photo": "exemple_emballage_01.jpg",
-      "kind": "emballage",
-      "note": "Exemple fictif : date de péremption imprimée.",
+      "photo": "recu_02.jpg",
+      "kind": "recu",
+      "note": "Maxi Jonquière, 2025-12-30, commande en ligne. Exclus : frais de service et de livraison, lignes de commande. Raisins : poids net 0,635 kg (brut 0,645 moins tare).",
       "items": [
-        {"name": "Fromage cheddar", "quantity": 400, "unit": "g", "expiry_date": "2026-12-20"}
+        {
+          "name": "Lait 2 %",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Fromage cottage",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Crème 32 %",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Cœurs de céleri",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Clémentines",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Mini concombres",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Laitue romaine",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Bananes",
+          "quantity": 1.1,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Raisins rouges",
+          "quantity": 0.635,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Côtes levées BBQ",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Ciabatta",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Pain à la cannelle",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Jambon",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "recu_03.jpg",
+      "kind": "recu",
+      "note": "Maxi Chicoutimi, 2026-11-02, petit reçu bien lisible. Exclu : timbre numérique.",
+      "items": [
+        {
+          "name": "Bananes",
+          "quantity": 1.26,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Poivrons verts",
+          "quantity": 0.17,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Oignon vert",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Bifteck d'aloyau",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Bifteck d'aloyau",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "recu_04.jpg",
+      "kind": "recu",
+      "note": "Maxi Chicoutimi, 2026-02-02, reçu coupé en bas et recouvert d'autres reçus à gauche. « 4 UN » = 4 poivrons.",
+      "items": [
+        {
+          "name": "Huile de canola",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Mayonnaise",
+          "quantity": 890,
+          "unit": "ml",
+          "expiry_date": null
+        },
+        {
+          "name": "Œufs",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Cheddar",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Pommes de terre",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Poivrons",
+          "quantity": 4,
+          "unit": "unit",
+          "expiry_date": null
+        },
+        {
+          "name": "Oignons",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Bananes",
+          "quantity": 1.28,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Oignon vert",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Aubergine",
+          "quantity": 2.955,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Tomates Roma",
+          "quantity": 0.575,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Pépites de poulet",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Chanos surgelé",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Pain",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Bagel sésame",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "recu_05.jpg",
+      "kind": "recu",
+      "note": "Maxi Chicoutimi, 2026-11-20, 16 articles. Exclus : consignes, timbres. « 3 LB » de carottes = 1361 g (la livre n'est pas une unité acceptée par l'application). « SCOTCH BNT » = piment scotch bonnet (lecture probable).",
+      "items": [
+        {
+          "name": "Fanta ananas",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Fanta orange",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Pommes de terre",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Piment scotch bonnet",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Poivrons",
+          "quantity": 4,
+          "unit": "unit",
+          "expiry_date": null
+        },
+        {
+          "name": "Carottes",
+          "quantity": 1361,
+          "unit": "g",
+          "expiry_date": null
+        },
+        {
+          "name": "Oignons",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Bananes",
+          "quantity": 2.53,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Oignon vert",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Aubergine",
+          "quantity": 2.235,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Tomates Roma",
+          "quantity": 0.46,
+          "unit": "kg",
+          "expiry_date": null
+        },
+        {
+          "name": "Rôti de palette",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Rôti de palette",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Baguette",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Baguette",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        },
+        {
+          "name": "Pain",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "emballage_01.jpg",
+      "kind": "emballage",
+      "note": "Lait 2 % 2 L, face avant. La date est coupée en haut du carton : elle doit rester null.",
+      "items": [
+        {
+          "name": "Lait 2 %",
+          "quantity": 2,
+          "unit": "L",
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "emballage_02.jpg",
+      "kind": "emballage",
+      "note": "Dessus du carton de lait : date gravée « 2027 JA 02 » (2 janvier 2027). Le volume n'est pas visible sur cette photo.",
+      "items": [
+        {
+          "name": "Lait 2 %",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": "2027-01-02"
+        }
+      ]
+    },
+    {
+      "photo": "emballage_03.jpg",
+      "kind": "emballage",
+      "note": "Plateau de 30 œufs. Date « 21 JAN 2027 » sous un film plastique brillant.",
+      "items": [
+        {
+          "name": "Œufs",
+          "quantity": 30,
+          "unit": "unit",
+          "expiry_date": "2027-01-21"
+        }
+      ]
+    },
+    {
+      "photo": "emballage_04.jpg",
+      "kind": "emballage",
+      "note": "Format multiple 16 x 100 g = 1600 g (règle : N x V donne le total). Date grise peu contrastée sur le couvercle : « 26 DE 29 » = 2026-12-29. Cas difficile.",
+      "items": [
+        {
+          "name": "Yogourt",
+          "quantity": 1600,
+          "unit": "g",
+          "expiry_date": "2026-12-29"
+        }
+      ]
+    },
+    {
+      "photo": "emballage_05.jpg",
+      "kind": "emballage",
+      "note": "Jus de pomme 960 mL, face avant, aucune date visible.",
+      "items": [
+        {
+          "name": "Jus de pomme",
+          "quantity": 960,
+          "unit": "ml",
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "emballage_06.jpg",
+      "kind": "emballage",
+      "note": "Dessus du carton : code « M-2027 1103 » = 2027-11-03. Seul « 100 % jus » est lisible : ni volume ni saveur.",
+      "items": [
+        {
+          "name": "Jus 100 %",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": "2027-11-03"
+        }
+      ]
+    },
+    {
+      "photo": "emballage_07.jpg",
+      "kind": "emballage",
+      "note": "Cheddar doux 400 g, face avant, pas de date visible.",
+      "items": [
+        {
+          "name": "Fromage cheddar",
+          "quantity": 400,
+          "unit": "g",
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "emballage_08.jpg",
+      "kind": "emballage",
+      "note": "Sac de riz jasmin 8 kg, face avant, pas de date.",
+      "items": [
+        {
+          "name": "Riz jasmin",
+          "quantity": 8,
+          "unit": "kg",
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "emballage_09.jpg",
+      "kind": "emballage",
+      "note": "Dos du sac : « MEILLEUR AVANT : 2028 AU 26 » = 2028-08-26. Les 45 g sont une portion, pas le poids : quantité null.",
+      "items": [
+        {
+          "name": "Riz jasmin",
+          "quantity": null,
+          "unit": null,
+          "expiry_date": "2028-08-26"
+        }
+      ]
+    },
+    {
+      "photo": "emballage_10.jpg",
+      "kind": "emballage",
+      "note": "Tomates broyées 796 mL, face avant, pas de date.",
+      "items": [
+        {
+          "name": "Tomates broyées",
+          "quantity": 796,
+          "unit": "ml",
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "emballage_11.jpg",
+      "kind": "emballage",
+      "note": "Étiquette de boucherie : 1,508 kg, meilleur avant 2026.DE.05.",
+      "items": [
+        {
+          "name": "Poulet entier",
+          "quantity": 1.508,
+          "unit": "kg",
+          "expiry_date": "2026-12-05"
+        }
+      ]
+    },
+    {
+      "photo": "emballage_12.jpg",
+      "kind": "emballage",
+      "note": "Étiquette de boucherie : 1,470 kg, meilleur avant 2026.DE.06.",
+      "items": [
+        {
+          "name": "Pilons de poulet",
+          "quantity": 1.47,
+          "unit": "kg",
+          "expiry_date": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "photo": "emballage_13.jpg",
+      "kind": "emballage",
+      "note": "Vignette « 05DE » sans année : on attend l'année la plus proche dans le futur, 2026-12-05. Poids 1,159 kg.",
+      "items": [
+        {
+          "name": "Rôti de bas de palette",
+          "quantity": 1.159,
+          "unit": "kg",
+          "expiry_date": "2026-12-05"
+        }
+      ]
+    },
+    {
+      "photo": "emballage_14.jpg",
+      "kind": "emballage",
+      "note": "Pain tranché 675 g, face avant, pas de date visible.",
+      "items": [
+        {
+          "name": "Pain à sandwich blanc",
+          "quantity": 675,
+          "unit": "g",
+          "expiry_date": null
+        }
+      ]
+    },
+    {
+      "photo": "emballage_15.jpg",
+      "kind": "emballage",
+      "note": "Vignette « 04DE » sans année = 2026-12-04. Poids 450 g.",
+      "items": [
+        {
+          "name": "Bœuf haché",
+          "quantity": 450,
+          "unit": "g",
+          "expiry_date": "2026-12-04"
+        }
       ]
     }
   ]
