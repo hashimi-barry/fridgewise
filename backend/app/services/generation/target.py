@@ -54,6 +54,8 @@ def shopping_rows(ingredients: list[CheckedIngredient], ctx: GenerationContext) 
             "inventory_item_id": lot.id if lot else None,
             "stock_quantity": lot.quantity if lot else None,
             "stock_unit": lot.unit.value if lot else None,
+            # Facultatif : pas dans la liste d'épicerie (membre 2, décision du 2 décembre)
+            "optional": c.status is IngredientStatus.manquant_facultatif,
         })
     return rows
 

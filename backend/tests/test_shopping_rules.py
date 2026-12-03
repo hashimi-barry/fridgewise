@@ -80,3 +80,14 @@ def test_purchase_schema():
     assert PurchaseRequest.model_validate({"quantity": 2, "unit": "kg"}).quantity == Decimal("2000.00")
     with pytest.raises(ValidationError):
         PurchaseRequest.model_validate({"quantity": 2})
+
+
+def test_optional_ingredients_are_not_bought():
+    """Décision d'équipe du 2 décembre : seulement les ingrédients obligatoires."""
+    needs = shopping_needs([
+        {"name": "Crème", "quantity": 200, "unit": "ml", "inventory_item_id": None},
+        {"name": "Basilic", "quantity": 5, "unit": "g", "inventory_item_id": None, "optional": True},
+        {"name": "Lait", "quantity": 300, "unit": "ml", "inventory_item_id": "lot", "optional": True,
+         "stock_quantity": 100, "stock_unit": "ml"},
+    ])
+    assert [n["name"] for n in needs] == ["Crème"]

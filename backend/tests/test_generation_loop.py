@@ -49,7 +49,7 @@ def test_accepted_first_try():
     assert result.ok and len(result.attempts) == 1 and result.attempts[0].accepted
     assert isinstance(result.recipe_create, RecipeCreate)
     assert result.recipe_create.llm_payload["justification"] == "Les épinards périment demain"
-    assert result.provider == "fake" and result.prompt_version == "v1"
+    assert result.provider == "fake" and result.prompt_version == "v2"
 
 
 def test_rejected_then_accepted_with_errors_sent_back():

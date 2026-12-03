@@ -158,6 +158,7 @@ Cycle de vie : `proposed` → `consumed` (via `/consume`) ou `discarded` (via `/
 | GET | `/recipes/{id}` | Détail, avec le stock actuel de chaque ingrédient | 200 `Recipe` |
 | POST | `/recipes/{id}/consume` | L'utilisateur a préparé la recette : décrément du stock, tout ou rien | 200 |
 | POST | `/recipes/{id}/discard` | L'utilisateur refuse la proposition ; le stock n'est pas touché | 200 `Recipe` |
+| PUT | `/recipes/{id}/rating` | Note de 1 à 5 : `{"rating": 4}` ; `{"rating": null}` l'efface ; une nouvelle note remplace l'ancienne. 409 `conflict` si la recette est rejetée | 200 `Recipe` |
 
 ### Entrée — `RecipeCreate`
 
@@ -167,13 +168,17 @@ Cycle de vie : `proposed` → `consumed` (via `/consume`) ou `discarded` (via `/
   "ingredients": [
     { "name": "Oeufs",     "quantity": 4,   "unit": "unit", "inventory_item_id": "uuid-du-lot" },
     { "name": "Épinards",  "quantity": 0.1, "unit": "kg",   "inventory_item_id": "uuid-du-lot" },
-    { "name": "Ciboulette","quantity": 10,  "unit": "g",    "inventory_item_id": null } ],
+    { "name": "Ciboulette","quantity": 10,  "unit": "g",    "inventory_item_id": null,
+      "optional": true, "substitute": "Persil séché" } ],
+  "justification": "Les épinards périment demain",
   "llm_payload": { "model": "...", "raw": "..." } }
 ```
 
 - `instructions` : 1 à 50 étapes ; `ingredients` : 1 à 50, **l'ordre est conservé**.
 - `inventory_item_id` : le lot du stock utilisé (son `id` dans `GET /inventory`). `null` = ingrédient manquant, à acheter.
 - Unités converties comme pour l'inventaire (0,1 kg → 100 g). Pour un ingrédient lié, l'unité **après conversion** doit être celle du lot.
+- `optional` (défaut `false`) : ingrédient facultatif, la recette se fait sans. `substitute` (optionnel, 1 à 120 caractères) : remplacement conseillé, en texte, sans lot lié ; il est lui aussi contrôlé contre les ingrédients exclus.
+- `justification` (optionnelle, 1 à 1000 caractères) : « Pourquoi cette recette ? », écrite par le LLM.
 - `llm_payload` (optionnel, max. 64 Ko) : la sortie brute du LLM, gardée pour le débogage et la présentation. Elle n'est pas renvoyée par l'API.
 
 ### Règles vérifiées par le backend avant l'enregistrement
@@ -191,7 +196,7 @@ Tout est vérifié dans une seule transaction. Au moindre problème, **rien n'es
 | `item_not_found` | Le lot n'existe pas ou appartient à un autre utilisateur |
 | `unit_mismatch` | Unité de l'ingrédient ≠ unité du lot |
 | `insufficient_stock` | Quantité demandée > stock. Si un lot sert à deux ingrédients, les quantités sont additionnées |
-| `excluded_ingredient` | Le nom contient un terme de `excluded_ingredients` du profil. Majuscules, accents et pluriel simple ignorés |
+| `excluded_ingredient` | Le nom, ou le substitut (`field` : `ingredients.N.substitute`), contient un terme de `excluded_ingredients` du profil. Majuscules, accents et pluriel simple ignorés |
 
 Le contrôle des ingrédients exclus est un **filet de sécurité**, pas une garantie. Il ne connaît pas les synonymes (« cacahuète » ne correspond pas à « arachide »). Il peut aussi être trop strict : « lait de coco » est refusé si « lait » est exclu. Le service de génération doit donc déjà respecter les exclusions dans son prompt. En cas de 422, le membre 4 peut corriger la recette ou en générer une autre à partir de `details`.
 
@@ -205,15 +210,18 @@ Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`che
   "created_at": "...", "consumed_at": null,
   "ingredients": [
     { "id": "uuid", "position": 0, "name": "Oeufs", "quantity": 4.0, "unit": "unit",
-      "inventory_item_id": "uuid", "is_missing": false, "available_quantity": 6.0 },
+      "inventory_item_id": "uuid", "is_missing": false, "lot_removed": false, "available_quantity": 6.0,
+      "optional": false, "substitute": null },
     { "id": "uuid", "position": 2, "name": "Ciboulette", "quantity": 10.0, "unit": "g",
-      "inventory_item_id": null, "is_missing": true, "available_quantity": null } ],
+      "inventory_item_id": null, "is_missing": true, "lot_removed": false, "available_quantity": null,
+      "optional": true, "substitute": "Persil séché" } ],
+  "justification": "Les épinards périment demain", "rating": null, "rated_at": null,
   "missing_count": 1, "can_consume": true }
 ```
 
 - `available_quantity` : ce qu'il reste **maintenant** dans le lot. Le stock peut avoir changé depuis l'enregistrement.
 - `can_consume` : `true` si `/consume` réussirait maintenant. Le frontend s'en sert pour activer le bouton « J'ai préparé ce repas ».
-- Si un lot lié est supprimé de l'inventaire, son ingrédient devient manquant (`is_missing: true`).
+- Si un lot lié est supprimé de l'inventaire, ou épuisé par une autre recette, son ingrédient devient manquant (`is_missing: true`) **et** `lot_removed: true` : la recette n'est plus consommable (`can_consume: false`, `/consume` → 409). À distinguer d'un ingrédient manquant dès le départ (`lot_removed: false`), qui est à acheter et ne bloque pas la consommation. Le frontend peut afficher « Œufs : lot épuisé depuis la proposition ».
 
 `RecipeSummary` (liste) : `id`, `title`, `status`, `prep_minutes`, `created_at`, `consumed_at`, `ingredient_count`, `missing_count`.
 
@@ -228,10 +236,10 @@ Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`che
 | Erreur | Cas |
 |---|---|
 | 404 | Recette inexistante ou d'un autre utilisateur |
-| 409 | Recette déjà consommée ou rejetée ; stock insuffisant ; lot supprimé entre-temps |
+| 409 | Recette déjà consommée ou rejetée ; stock insuffisant ; lot lié supprimé ou épuisé depuis la proposition (`lot_removed`) |
 | 422 | Unité de l'ingrédient ≠ unité du lot |
 
-**Tout ou rien :** si une seule ligne échoue, aucun stock n'est modifié. Les ingrédients manquants sont ignorés. Un lot qui tombe à 0 est supprimé de l'inventaire ; le mouvement reste dans l'historique.
+**Tout ou rien :** si une seule ligne échoue, aucun stock n'est modifié. Les ingrédients manquants dès le départ sont ignorés ; un lot disparu depuis la proposition bloque la consommation. Un lot qui tombe à 0 est supprimé de l'inventaire ; le mouvement reste dans l'historique.
 
 ### `POST /recipes/{id}/discard`
 
@@ -317,7 +325,7 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 | Sortie du modèle inutilisable | 422 | `extraction_failed` |
 | Service de vision indisponible | 502 | `llm_unavailable` |
 
-### Génération — `POST /recipes/generate` et `POST /recipes/target` (membres 2 et 4) — **implémenté**
+### Génération — `POST /recipes/generate`, `/recipes/target` et `/recipes/suggestion` (membres 2 et 4) — **implémenté**
 
 Format de sortie du LLM, règles du validateur et boucle de régénération : voir [`generation.md`](generation.md).
 Le fournisseur se choisit avec la variable `LLM_PROVIDER` (`fake` par défaut : aucun appel réseau).
@@ -334,7 +342,7 @@ complète dans une transaction).
 // Sortie
 { "recipe": { /* Recipe, section 4 : id, status "proposed", ingredients… */ },
   "meal_type": "souper",
-  "generation": { "provider": "fake", "prompt_version": "v1",
+  "generation": { "provider": "fake", "prompt_version": "v2",
                   "attempts": [ { "attempt": 1, "raw_output": "{…}", "accepted": true, "errors": [] } ] } }
 ```
 
@@ -345,7 +353,7 @@ min(`available_minutes`, `max_prep_minutes` du profil). Ensuite : `/recipes/{id}
 
 ```json
 // Entrée
-{ "dish": "Pâtes à la crème", "available_minutes": 45 }
+{ "dish": "Pâtes à la crème", "available_minutes": 45 }   // dish : espaces retirés, puis 1 à 200 caractères
 // Sortie
 { "complete": false, "recipe": null,
   "classification": { "available": [ … ], "missing_required": [ { "name": "Crème 35 %", "quantity": 200.0,
@@ -358,6 +366,21 @@ min(`available_minutes`, `max_prep_minutes` du profil). Ensuite : `/recipes/{id}
   manquants facultatifs à la liste : `POST /shopping-list/from-recipe/{recipe.id}`.
 - `complete: false` : **rien n'est enregistré** ; `shopping_list` est à afficher, l'ajout se fait article par
   article (`POST /shopping-list`).
+
+**`POST /recipes/suggestion`** → `201` (membre 4)
+
+Comme `/generate`, mais le type de repas n'est pas demandé : il est déduit de l'heure locale
+(fuseau `APP_TIMEZONE`, America/Toronto par défaut). Plages horaires et choix de POST : voir
+[`generation.md`](generation.md#suggestion-selon-lheure-suggestionpy) (proposition à valider par l'équipe).
+
+```json
+// Entrée (facultative, corps vide accepté)
+{ "available_minutes": 30 }
+// Sortie : celle de /generate, avec meal_type = type déduit de l'heure
+{ "recipe": { … }, "meal_type": "dejeuner", "generation": { … } }
+```
+
+Mêmes erreurs que `/generate`. Journal : `mode = 'suggestion'`, et `request` contient le `meal_type` déduit.
 
 **Erreurs** (format commun) :
 
@@ -374,8 +397,8 @@ si l'écriture du journal a échoué (la génération, elle, n'échoue pas pour 
 
 | Route | Réponse |
 |---|---|
-| `GET /generations?limit=20` (1 à 100) | Demandes de l'utilisateur, plus récentes d'abord : `id`, `mode`, `request`, `provider`, `prompt_version`, `outcome`, `recipe_id`, `final_errors`, `attempt_count`, `created_at` |
-| `GET /generations/{id}` | Même chose + `attempts` (`attempt`, `raw_output`, `accepted`, `errors`) ; `404 not_found` si l'entrée n'existe pas ou appartient à un autre utilisateur |
+| `GET /generations?limit=20` (1 à 100) | Demandes de l'utilisateur, plus récentes d'abord : `id`, `mode`, `request`, `provider`, `prompt_version`, `outcome`, `recipe_id`, `final_errors`, `attempt_count`, `cost_usd` (coût estimé de toutes les tentatives, null en mode simulé), `created_at` |
+| `GET /generations/{id}` | Même chose + `attempts` (`attempt`, `raw_output`, `accepted`, `errors`, `input_tokens`, `output_tokens`, `cost_usd`) ; `404 not_found` si l'entrée n'existe pas ou appartient à un autre utilisateur |
 
 `outcome` : `accepted`, `rejected` (aucune tentative valide), `llm_unavailable`, `save_failed` (recette valide,
 mais refusée à l'enregistrement). Le journal est en ajout seul : aucune route ne le modifie ni ne le supprime.

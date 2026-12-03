@@ -10,6 +10,9 @@ Source de vérité : `database/migrations/` (PostgreSQL 16 dans Docker, voir `do
 | `0003_shopping_list.sql` | fusion des doublons de la liste d'épicerie (`name_key` + 2 index uniques partiels), `recipes.shopping_list_added_at` |
 | `0004_food_categories.sql` | type `food_category` (liste fermée), conversion des catégories texte existantes (inconnues → `autre`) |
 | `0005_generation_log.sql` | journal des générations (livrable 7) : `generation_runs` et `generation_attempts`, en ajout seul |
+| `0006_recipe_lost_lots.sql` | `recipe_ingredients.linked_to_stock` ; `consume_recipe()` refuse une recette dont un lot lié a été supprimé ou épuisé (B10) |
+| `0007_recipe_details_llm.sql` | `recipes.justification`, `rating` (1 à 5), `rated_at` ; `recipe_ingredients.optional`, `substitute` (B1 à B3) |
+| `0008_generation_usage.sql` | `generation_attempts.input_tokens`, `output_tokens`, `cost_usd` : jetons et coût estimé de chaque appel au LLM |
 
 ## Vue d'ensemble
 
@@ -63,14 +66,19 @@ Index : `(user_id, expiry_date asc nulls last)` pour le tri par péremption.
 | llm_payload | jsonb, null | sortie validée du LLM (traçabilité, débogage) |
 | status | `recipe_status` | `proposed` → `consumed` (ou `discarded`) |
 | consumed_at | timestamptz | non null ⇔ status = consumed |
+| justification | text 1–1000, null | « Pourquoi cette recette ? », écrite par le LLM (0007) |
+| rating, rated_at | smallint 1–5, timestamptz | note de l'utilisateur ; les deux null ou les deux remplis (0007) |
 
 ### `recipe_ingredients`
 | Colonne | Type | Notes |
 |---|---|---|
 | recipe_id | uuid → recipes (cascade) | |
 | inventory_item_id | uuid → inventory_items, null | **null = ingrédient manquant** |
+| linked_to_stock | bool | rempli par un trigger : vrai si lié à un lot à la création, et le reste quand le lot disparaît (`on delete set null`). Vrai avec `inventory_item_id` null = lot supprimé ou épuisé : recette non consommable (0006) |
 | name, quantity, unit | | même unité que le lot lié (vérifié par `POST /recipes`) |
 | position | smallint 0–99 | ordre d'affichage (0002) |
+| optional | bool | true = facultatif ; false = obligatoire (0007) |
+| substitute | text 1–120, null | remplacement conseillé, en texte, sans lot lié (0007) |
 
 RLS : impossible de lier un ingrédient à un lot ou à une recette d'un autre utilisateur.
 
@@ -97,13 +105,18 @@ Une ligne de `generation_runs` par appel à `POST /recipes/generate` ou `/recipe
 | recipe_id | uuid → recipes, `on delete set null` | seulement si `accepted` ; null en `/target` incomplet |
 | final_errors | jsonb (liste) | erreurs qui ont arrêté la demande (vide si acceptée) |
 
-Une ligne de `generation_attempts` par appel au LLM : `attempt` (1 à 3), `raw_output` (null si le LLM n'a pas répondu ; ≤ 60 000 caractères, au-delà le backend tronque), `accepted`, `errors` (liste `{field, code, message}` du validateur ; vide si acceptée).
+Une ligne de `generation_attempts` par appel au LLM : `attempt` (1 à 3), `raw_output` (null si le LLM n'a pas répondu ; ≤ 60 000 caractères, au-delà le backend tronque), `accepted`, `errors` (liste `{field, code, message}` du validateur ; vide si acceptée), `input_tokens`, `output_tokens` (raisonnement compris) et `cost_usd` (0008 : estimation d'après le tarif public du modèle, pas la facture ; null en mode simulé ou sans réponse du LLM).
 
-Exemple pour le rapport — taux d'acceptation au premier essai et erreurs les plus fréquentes :
+Exemples pour le rapport — taux d'acceptation au premier essai, coût et jetons par version du prompt et par mode, puis erreurs les plus fréquentes :
 
 ```sql
-select count(*) filter (where a.attempt = 1 and a.accepted)::float / nullif(count(distinct r.id), 0) as premier_essai
-from generation_runs r join generation_attempts a on a.run_id = r.id;
+select r.prompt_version, r.mode, r.provider,
+       count(distinct r.id) as demandes,
+       count(*) filter (where a.attempt = 1 and a.accepted)::float / nullif(count(distinct r.id), 0) as premier_essai,
+       round(avg(a.input_tokens)) as jetons_entree_moyens, round(avg(a.output_tokens)) as jetons_sortie_moyens,
+       sum(a.cost_usd) / nullif(count(distinct r.id), 0) as cout_moyen_usd
+from generation_runs r join generation_attempts a on a.run_id = r.id
+group by 1, 2, 3 order by 1, 2, 3;
 
 select e->>'code' as code, count(*) from generation_attempts a, jsonb_array_elements(a.errors) e
 group by 1 order by 2 desc;
