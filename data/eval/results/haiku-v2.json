@@ -1,0 +1,243 @@
+{
+  "label": "haiku-v2",
+  "provider": "providers:anthropic_haiku",
+  "summary": {
+    "overall": {
+      "photos": 20,
+      "expected_items": 75,
+      "predicted_items": 75,
+      "name_accuracy": 0.9866666666666667,
+      "quantity_accuracy": 0.9733333333333334,
+      "unit_accuracy": 0.9733333333333334,
+      "date_accuracy": 0.9733333333333334,
+      "invented_items": 1,
+      "missed_items": 1,
+      "precision": 0.9866666666666667
+    },
+    "by_kind": {
+      "emballage": {
+        "photos": 15,
+        "expected_items": 15,
+        "predicted_items": 15,
+        "name_accuracy": 0.9333333333333333,
+        "quantity_accuracy": 0.9333333333333333,
+        "unit_accuracy": 0.9333333333333333,
+        "date_accuracy": 0.8666666666666667,
+        "invented_items": 1,
+        "missed_items": 1,
+        "precision": 0.9333333333333333
+      },
+      "recu": {
+        "photos": 5,
+        "expected_items": 60,
+        "predicted_items": 60,
+        "name_accuracy": 1.0,
+        "quantity_accuracy": 0.9833333333333333,
+        "unit_accuracy": 0.9833333333333333,
+        "date_accuracy": 1.0,
+        "invented_items": 0,
+        "missed_items": 0,
+        "precision": 1.0
+      }
+    },
+    "runs": 20,
+    "invalid_json_rate": 0.0,
+    "unavailable": 0,
+    "latency_mean_s": 3.991482262453064,
+    "latency_p95_s": 9.927102250047028,
+    "input_tokens": 101990,
+    "output_tokens": 16449,
+    "cost_usd": 0.0184235
+  },
+  "photos": [
+    {
+      "photo": "recu_01.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "recu_02.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "recu_03.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "recu_04.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": [
+        "Cheddar : quantity (attendu None, extrait 1.0)",
+        "Cheddar : unit (attendu None, extrait unit)"
+      ]
+    },
+    {
+      "photo": "recu_05.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_01.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_02.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_03.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_04.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": [
+        "Yogourt : date (attendu 2026-12-29, extrait None)"
+      ]
+    },
+    {
+      "photo": "emballage_05.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_06.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [
+        "Jus 100 %"
+      ],
+      "invented": [
+        "Jus de fruits 100 %"
+      ],
+      "errors": []
+    },
+    {
+      "photo": "emballage_07.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_08.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_09.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_10.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_11.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_12.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_13.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_14.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_15.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    }
+  ]
+}
