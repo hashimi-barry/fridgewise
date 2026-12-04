@@ -125,7 +125,8 @@ def expected_as_model_json(case: PhotoCase) -> str:
 
 def normalize_name(text: str) -> str:
     """Minuscules, sans accents ni ponctuation : « Lait 2 % » et « lait 2% » se valent."""
-    decomposed = unicodedata.normalize("NFKD", text)
+    ligatures = text.replace("œ", "oe").replace("Œ", "oe").replace("æ", "ae").replace("Æ", "ae")
+    decomposed = unicodedata.normalize("NFKD", ligatures)
     base = "".join(c for c in decomposed if not unicodedata.combining(c))
     return re.sub(r"[^a-z0-9]+", " ", base.lower()).strip()
 
