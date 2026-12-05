@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from fridgewise_ui.config import demo_mode
 from fridgewise_ui.navigation import private_pages
-from tests.conftest import login_demo
+from tests.conftest import login_demo, shows
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 DEMO_BUTTON = "Explorer en mode démo"
@@ -51,7 +51,7 @@ def test_bouton_demo_ouvre_le_tableau_de_bord(monkeypatch):
     at = _run(monkeypatch, demo=True)
     next(b for b in at.button if b.label == DEMO_BUTTON).click().run()
     assert not at.exception
-    assert any(t.value == "Tableau de bord" for t in at.title)
+    assert shows(at, "Tableau de bord")
 
 
 def test_galerie_s_affiche_sans_erreur(monkeypatch):

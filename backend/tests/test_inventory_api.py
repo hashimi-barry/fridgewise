@@ -111,7 +111,8 @@ def test_database_errors_are_mapped(client, inventory_repo):
 
 def test_categories(client):
     cats = client.get("/api/v1/categories").json()
-    assert {"value": "produits_laitiers", "label": "Produits laitiers"} in cats and cats[-1]["value"] == "autre"
+    assert {"value": "produits_laitiers", "label": "Produits laitiers", "shelf_life_days": 7} in cats
+    assert cats[-1] == {"value": "autre", "label": "Autre", "shelf_life_days": None}
     item = _add(client, category="Produits laitiers")
     assert (item["category"], item["category_label"]) == ("produits_laitiers", "Produits laitiers")
     assert _add(client)["category"] == "autre"  # par défaut
@@ -121,3 +122,58 @@ def test_categories(client):
     assert client.patch(f"/api/v1/inventory/{item['id']}", json={"category": "oeufs"}).json()["category"] == "oeufs"
     assert [i["name"] for i in client.get("/api/v1/inventory", params={"category": "Œufs"}).json()] == ["Lait"]
     assert client.get("/api/v1/inventory", params={"category": "Bonbons"}).status_code == 422
+
+
+# --- Date proposée pour un aliment sans date (ex. ajouté par photo) ---------------------------
+
+def test_every_category_has_a_shelf_life_entry():
+    from app.services.categories import SHELF_LIFE_DAYS, Category
+
+    assert set(SHELF_LIFE_DAYS) == set(Category)
+    assert all(days is None or 1 <= days <= 365 for days in SHELF_LIFE_DAYS.values())
+    # Les plus fragiles : à cuisiner ou congeler dans les 2 jours (foodsafety.gov)
+    assert SHELF_LIFE_DAYS[Category.viandes] <= 2 and SHELF_LIFE_DAYS[Category.poissons] <= 2
+
+
+def test_estimate_expiry():
+    from datetime import date
+
+    from app.services.categories import Category, estimate_expiry
+
+    today = date(2026, 12, 1)
+    assert estimate_expiry(Category.legumes, today) == date(2026, 12, 6)
+    assert estimate_expiry(Category.oeufs, today) == date(2026, 12, 22)
+    assert estimate_expiry(Category.autre, today) is None
+
+
+def test_categories_expose_shelf_life(client):
+    cats = {c["value"]: c["shelf_life_days"] for c in client.get("/api/v1/categories").json()}
+    assert cats["legumes"] == 5 and cats["poissons"] == 1 and cats["boissons"] is None
+
+
+def _in(days: int) -> str:
+    from datetime import date, timedelta
+
+    return (date.today() + timedelta(days=days)).isoformat()
+
+
+def test_estimated_flag_is_kept_on_create(client):
+    """Le backend enregistre ce que l'utilisateur confirme, indicateur compris."""
+    dated = _add(client, expiry_date=_in(30), expiry_is_estimated=True)
+    assert (dated["expiry_date"], dated["expiry_is_estimated"]) == (_in(30), True)
+
+
+def test_date_typed_by_user_is_no_longer_estimated(client):
+    item = _add(client, expiry_date=_in(5), expiry_is_estimated=True)
+    url = f"/api/v1/inventory/{item['id']}"
+    # Date corrigée par l'utilisateur, sans l'indicateur : ce n'est plus une estimation
+    assert client.patch(url, json={"expiry_date": _in(3)}).json()["expiry_is_estimated"] is False
+    # L'indicateur envoyé explicitement est respecté
+    assert client.patch(url, json={"expiry_date": _in(7), "expiry_is_estimated": True}).json()[
+        "expiry_is_estimated"] is True
+    # Date effacée : plus d'estimation
+    cleared = client.patch(url, json={"expiry_date": None}).json()
+    assert (cleared["expiry_date"], cleared["expiry_is_estimated"]) == (None, False)
+    # Un changement qui ne touche pas la date garde l'indicateur
+    client.patch(url, json={"expiry_date": _in(7), "expiry_is_estimated": True})
+    assert client.patch(url, json={"quantity": 2, "unit": "l"}).json()["expiry_is_estimated"] is True

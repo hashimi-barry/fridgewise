@@ -28,6 +28,8 @@ from fridgewise_ui.contracts import (
     ConsumeResult,
     ExtractionResult,
     FromRecipeResult,
+    GenerateRequest,
+    GenerateResponse,
     InventoryItem,
     InventoryItemCreate,
     InventoryItemUpdate,
@@ -41,6 +43,8 @@ from fridgewise_ui.contracts import (
     ShoppingItemCreate,
     ShoppingItemUpdate,
     SignUpRequest,
+    TargetRequest,
+    TargetResponse,
 )
 from fridgewise_ui.contracts.auth import SignUpResponse
 
@@ -225,7 +229,7 @@ class HttpApi:
     def delete_item(self, item_id: str) -> None:
         self._request("DELETE", f"{API}/inventory/{_id(item_id)}")
 
-    # --- Extraction (proposition, membre 3) ------------------------------------------
+    # --- Extraction (membre 3) ------------------------------------------
 
     def extract(self, image: bytes, mime_type: str) -> ExtractionResult:
         files = {"image": ("photo", image, mime_type)}
@@ -248,6 +252,18 @@ class HttpApi:
 
     def discard_recipe(self, recipe_id: str) -> Recipe:
         return _parse(Recipe, self._request("POST", f"{API}/recipes/{_id(recipe_id)}/discard"))
+
+    # --- Génération (membres 2 et 4) ---------------------------------------------------
+    # Pas de nouvel essai automatique : un appel réussi enregistre une recette, le
+    # rejouer après un délai dépassé pourrait en créer deux.
+
+    def generate_recipe(self, request: GenerateRequest) -> GenerateResponse:
+        data = self._request("POST", f"{API}/recipes/generate", json=request.payload())
+        return _parse(GenerateResponse, data)
+
+    def target_dish(self, request: TargetRequest) -> TargetResponse:
+        data = self._request("POST", f"{API}/recipes/target", json=request.payload())
+        return _parse(TargetResponse, data)
 
     # --- Liste d'épicerie ------------------------------------------------------------------
 

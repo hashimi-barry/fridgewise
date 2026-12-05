@@ -133,8 +133,18 @@ class InventoryItemUpdate(BaseModel):
         return _check_expiry(v)
 
     def changes(self) -> dict[str, Any]:
-        """Champs à écrire en base (seulement ceux envoyés par le client)."""
-        return self.model_dump(exclude_unset=True)
+        """Champs à écrire en base (seulement ceux envoyés par le client).
+
+        Une date modifiée sans `expiry_is_estimated` est une date saisie par l'utilisateur :
+        elle n'est plus « estimée ». Une date effacée n'est pas estimée non plus.
+        """
+        changes = self.model_dump(exclude_unset=True)
+        if "expiry_date" in changes:
+            if changes["expiry_date"] is None:
+                changes["expiry_is_estimated"] = False
+            else:
+                changes.setdefault("expiry_is_estimated", False)
+        return changes
 
 
 class InventoryItem(BaseModel):

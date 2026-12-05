@@ -33,6 +33,11 @@ class RecipeIngredientIn(BaseModel):
     quantity: Quantity = Field(gt=0, examples=[250])
     unit: Unit = Field(examples=["ml"])
     inventory_item_id: UUID | None = None
+    optional: bool = Field(default=False, description="true = facultatif, la recette se fait sans")
+    substitute: str | None = Field(
+        default=None, min_length=1, max_length=120, examples=["Persil séché"],
+        description="Remplacement conseillé, en texte (pas de lot lié, pas garanti en stock)",
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -50,6 +55,10 @@ class RecipeCreate(BaseModel):
     prep_minutes: int | None = Field(default=None, ge=1, le=1440)
     instructions: list[Step] = Field(min_length=1, max_length=50)
     ingredients: list[RecipeIngredientIn] = Field(min_length=1, max_length=50)
+    justification: str | None = Field(
+        default=None, min_length=1, max_length=1000, examples=["Les épinards périment demain"],
+        description="« Pourquoi cette recette ? », écrite par le LLM",
+    )
     llm_payload: dict[str, Any] | None = Field(
         default=None, description="Sortie brute du LLM, conservée pour la traçabilité (max. 64 Ko)"
     )
@@ -70,8 +79,15 @@ class RecipeIngredient(BaseModel):
     unit: Unit
     inventory_item_id: UUID | None
     is_missing: bool
+    lot_removed: bool = Field(
+        default=False,
+        description="Lié à un lot à la création, mais ce lot a été supprimé ou épuisé depuis : "
+                    "la recette n'est plus consommable (can_consume false). is_missing est vrai aussi.",
+    )
     # Quantité actuellement en stock dans le lot lié (null si manquant)
     available_quantity: Quantity | None
+    optional: bool = Field(default=False, description="true = facultatif ; false = obligatoire")
+    substitute: str | None = Field(default=None, description="Remplacement conseillé (texte)")
 
 
 class Recipe(BaseModel):
@@ -83,6 +99,9 @@ class Recipe(BaseModel):
     status: RecipeStatus
     created_at: datetime
     consumed_at: datetime | None
+    justification: str | None = None
+    rating: int | None = Field(default=None, description="Note de l'utilisateur, 1 à 5 ; null si pas notée")
+    rated_at: datetime | None = None
     ingredients: list[RecipeIngredient]
     missing_count: int
     # true si POST /recipes/{id}/consume réussirait maintenant
@@ -98,3 +117,11 @@ class RecipeSummary(BaseModel):
     consumed_at: datetime | None
     ingredient_count: int
     missing_count: int
+
+
+class RecipeRating(BaseModel):
+    """Corps de PUT /api/v1/recipes/{id}/rating. null efface la note."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rating: int | None = Field(ge=1, le=5, examples=[4])

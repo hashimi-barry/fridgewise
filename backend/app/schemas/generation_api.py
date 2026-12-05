@@ -8,10 +8,10 @@ décrit que ce que l'API reçoit du frontend et lui renvoie.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.schemas.generation import MealType
 from app.schemas.inventory import Quantity
@@ -32,8 +32,9 @@ class GenerateRequest(_Request):
 
 
 class TargetRequest(_Request):
-    dish: str = Field(min_length=1, max_length=200, examples=["Pâtes à la crème"],
-                      description="Plat voulu (texte de l'utilisateur, traité comme une donnée)")
+    # B4 : espaces retirés avant le contrôle de longueur, « "   " » est refusé (422 validation_error)
+    dish: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] = Field(
+        examples=["Pâtes à la crème"], description="Plat voulu (texte de l'utilisateur, traité comme une donnée)")
 
 
 class AttemptOut(BaseModel):
@@ -113,9 +114,17 @@ class GenerationRunSummary(BaseModel):
     recipe_id: UUID | None
     final_errors: list[dict[str, Any]] = Field(description="Erreurs qui ont arrêté la demande (vide si acceptée)")
     attempt_count: int
+    cost_usd: float | None = Field(
+        default=None, description="Coût estimé de toutes les tentatives, en dollars US ; null en mode simulé")
     created_at: datetime
 
 
+class LoggedAttempt(AttemptOut):
+    input_tokens: int | None = None
+    output_tokens: int | None = Field(default=None, description="Raisonnement compris")
+    cost_usd: float | None = Field(default=None, description="Estimation d'après le tarif public du modèle")
+
+
 class GenerationRun(GenerationRunSummary):
-    attempts: list[AttemptOut]
+    attempts: list[LoggedAttempt]
 

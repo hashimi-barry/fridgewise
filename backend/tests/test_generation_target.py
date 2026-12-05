@@ -99,11 +99,8 @@ def test_incomplete_target_classification_and_shopping_list():
                                       "inventory_item_id": None, "substitute": None}]
     assert c["missing_optional"][0]["substitute"] == "Persil séché"
 
-    # Calcul de shopping_needs (membre 2) : seulement les manquants, stock suffisant pour le reste
-    assert outcome.shopping_list == [
-        {"name": "Crème 35 %", "quantity": Decimal("200.00"), "unit": "ml"},
-        {"name": "Basilic", "quantity": Decimal("5.00"), "unit": "g"},
-    ]
+    # Calcul de shopping_needs (membre 2) : seulement les manquants obligatoires (le basilic est facultatif)
+    assert outcome.shopping_list == [{"name": "Crème 35 %", "quantity": Decimal("200.00"), "unit": "ml"}]
 
 
 def test_complete_target_returns_recipe_create():
@@ -112,7 +109,7 @@ def test_complete_target_returns_recipe_create():
     outcome = target_outcome(result, ctx())
     assert outcome.complete and outcome.recipe_create is not None
     assert [i.inventory_item_id for i in outcome.recipe_create.ingredients] == [PATES, LAIT1, None]
-    assert outcome.shopping_list == [{"name": "Basilic", "quantity": Decimal("5.00"), "unit": "g"}]
+    assert outcome.shopping_list == []  # seul le basilic manque, et il est facultatif
 
 
 def test_same_lot_used_twice_is_cumulated():

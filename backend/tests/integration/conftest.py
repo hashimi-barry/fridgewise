@@ -37,18 +37,43 @@ def database():
     if not ADMIN_URL:
         pytest.skip("FRIDGEWISE_TEST_ADMIN_URL non défini : tests d'intégration ignorés")
     with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
+        role_before = _api_role_state(admin)
         admin.execute(f"drop database if exists {TEST_DB} with (force)")
         admin.execute(f"create database {TEST_DB}")
-    with psycopg.connect(_url(dbname=TEST_DB), autocommit=True) as conn:
-        for migration in MIGRATIONS:
-            conn.execute(migration.read_text(encoding="utf-8"))
-        conn.execute(psycopg.sql.SQL("alter role fridgewise_api login password {}").format(API_PASSWORD))
-        conn.execute(f"grant connect on database {TEST_DB} to fridgewise_api")
-    pool = create_pool(_url(dbname=TEST_DB, user="fridgewise_api", password=API_PASSWORD))
-    yield Database(pool)
-    pool.close()
-    with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
-        admin.execute(f"drop database if exists {TEST_DB} with (force)")
+    try:
+        with psycopg.connect(_url(dbname=TEST_DB), autocommit=True) as conn:
+            for migration in MIGRATIONS:
+                conn.execute(migration.read_text(encoding="utf-8"))
+            conn.execute(psycopg.sql.SQL("alter role fridgewise_api login password {}").format(API_PASSWORD))
+            conn.execute(f"grant connect on database {TEST_DB} to fridgewise_api")
+        pool = create_pool(_url(dbname=TEST_DB, user="fridgewise_api", password=API_PASSWORD))
+        try:
+            yield Database(pool)
+        finally:
+            pool.close()
+    finally:
+        with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
+            admin.execute(f"drop database if exists {TEST_DB} with (force)")
+            _restore_api_role(admin, role_before)
+
+
+def _api_role_state(admin) -> tuple[bool, str | None] | None:
+    """Connexion et mot de passe (chiffré) de fridgewise_api avant les tests ; None si le rôle n'existe pas.
+
+    Un rôle PostgreSQL vaut pour tout le serveur, pas pour une base : sans cette sauvegarde, lancer
+    les tests sur la base Docker de développement changeait le mot de passe de l'API locale.
+    """
+    row = admin.execute("select rolcanlogin, rolpassword from pg_authid where rolname = 'fridgewise_api'").fetchone()
+    return (row[0], row[1]) if row else None
+
+
+def _restore_api_role(admin, state: tuple[bool, str | None] | None) -> None:
+    """Remet fridgewise_api comme avant les tests (un mot de passe déjà chiffré est gardé tel quel)."""
+    can_login, password = state if state is not None else (False, None)  # créé par 0000 : nologin
+    admin.execute(psycopg.sql.SQL("alter role fridgewise_api {} password {}").format(
+        psycopg.sql.SQL("login" if can_login else "nologin"),
+        psycopg.sql.Literal(password) if password is not None else psycopg.sql.SQL("null"),
+    ))
 
 
 @pytest.fixture(scope="session")

@@ -99,6 +99,8 @@ def can_consume(status: str, ingredients: list[Mapping[str, Any]]) -> bool:
     """La consommation réussirait-elle maintenant ? (mêmes règles que consume_recipe en SQL)
 
     Chaque ingrédient lié doit porter `stock_quantity` et `stock_unit` (null si le lot a disparu).
+    `linked_to_stock` vrai avec `inventory_item_id` null : le lot lié à la création a été
+    supprimé ou épuisé depuis (B10), la recette n'est plus consommable.
     """
     if status != "proposed":
         return False
@@ -107,6 +109,8 @@ def can_consume(status: str, ingredients: list[Mapping[str, Any]]) -> bool:
     for ing in ingredients:
         item_id = ing.get("inventory_item_id")
         if item_id is None:
+            if ing.get("linked_to_stock"):
+                return False
             continue
         if ing.get("stock_quantity") is None or str(ing.get("stock_unit")) != str(ing["unit"]):
             return False

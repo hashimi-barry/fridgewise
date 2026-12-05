@@ -353,3 +353,51 @@ def test_list_and_get_generations(api, llm, stock, log_repo):
     assert detail["attempts"][0]["accepted"] is True
     assert api.get(f"/api/v1/generations/{uuid.uuid4()}").status_code == 404
     assert api.get("/api/v1/generations?limit=0").status_code == 422
+
+
+# --- B1, B2, B4 (membre 2) ------------------------------------------------------
+
+def test_generated_recipe_keeps_justification_status_and_substitute(api, llm, stock, recipe_repo):
+    ciboulette = {"item_id": None, "nom": "Ciboulette", "quantite": 5, "unite": "g",
+                  "statut": "manquant_facultatif", "substitut": "Persil"}
+    use(llm, recipe_json(stock, ciboulette))
+    assert api.post(GENERATE, json={}).status_code == 201
+    (recipe, ingredients), = recipe_repo.created
+    assert recipe["justification"] == "Les épinards périment demain"
+    assert [(i["name"], i["optional"], i["substitute"]) for i in ingredients] == [
+        ("Épinards", False, None), ("Oeufs", False, None), ("Ciboulette", True, "Persil")]
+
+
+def test_target_rejects_blank_dish(api, llm):
+    resp = api.post(TARGET, json={"dish": "   "})
+    assert resp.status_code == 422 and resp.json()["error"]["code"] == "validation_error"
+    assert llm["client"].calls == []
+
+
+def test_target_trims_dish(api, llm, stock):
+    client = use(llm, recipe_json(stock))
+    assert api.post(TARGET, json={"dish": "  Quiche  "}).status_code == 200
+    assert '"Quiche"' in client.calls[0][-1]["content"]
+
+
+# --- Jetons et coût dans le journal (membre 2) ---------------------------------------
+
+def test_journal_records_tokens_and_cost(api, llm, stock, log_repo):
+    from app.services.llm.real import Usage
+
+    invented = recipe_json(stock, {"item_id": str(uuid.uuid4()), "nom": "Truffe", "quantite": 10,
+                                   "unite": "g", "statut": "disponible"})
+    client = use(llm, invented, recipe_json(stock))
+    # Le vrai client remplit `usages` après chaque appel ; ici on le simule
+    client.usages = [Usage("claude-haiku-5-5", 2000, 400), Usage("claude-haiku-5-5", 2600, 380)]
+    assert api.post(GENERATE, json={}).status_code == 201
+    (run,) = log_repo.runs
+    assert [(a["input_tokens"], a["output_tokens"], a["cost_usd"]) for a in run["attempts"]] == [
+        (2000, 400, 0.0004), (2600, 380, 0.00045)]
+
+
+def test_journal_without_usage_in_fake_mode(api, llm, stock, log_repo):
+    use(llm, recipe_json(stock))
+    api.post(GENERATE, json={})
+    (attempt,) = log_repo.runs[0]["attempts"]
+    assert "input_tokens" not in attempt and "cost_usd" not in attempt

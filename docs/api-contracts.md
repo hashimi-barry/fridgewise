@@ -99,7 +99,7 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 - Obligatoires : `name`, `quantity` (> 0), `unit`.
 - `source` : `manual` (défaut) ou `photo`.
 - `category` : une valeur de la liste fermée (section 3 bis), `autre` par défaut. Le libellé est aussi accepté (« Produits laitiers », « oeuf »…), sans tenir compte des majuscules ni des accents. Une catégorie inconnue → 422.
-- `expiry_is_estimated: true` quand la date vient d'une estimation (LLM / photo) : le frontend doit l'afficher comme **estimation**, pas comme garantie.
+- `expiry_is_estimated: true` quand la date est une **proposition** (durée de la catégorie, voir section 3 bis) que l'utilisateur a gardée : le frontend l'affiche comme **estimation**, pas comme garantie. Dans `PATCH`, une date modifiée sans `expiry_is_estimated` est une date saisie par l'utilisateur : l'indicateur repasse à `false`.
 - Champs inconnus refusés (ex. envoyer `user_id` → 422). L'utilisateur est déduit du jeton.
 
 ### PATCH — règles
@@ -124,24 +124,26 @@ Comptes gérés par le backend (pas de service externe, pas de confirmation par 
 
 ## 3 bis. Catégories d'aliments (liste fermée)
 
-`GET /categories` (sans authentification) → `[{"value": "fruits", "label": "Fruits"}, …]`. Le frontend s'en sert pour les menus déroulants, et le membre 3 pour son prompt d'extraction.
+`GET /categories` (sans authentification) → `[{"value": "fruits", "label": "Fruits", "shelf_life_days": 5}, …]`. Le frontend s'en sert pour les menus déroulants, et le membre 3 pour son prompt d'extraction.
 
-| `value` | `label` |
-|---|---|
-| `fruits` | Fruits |
-| `legumes` | Légumes |
-| `viandes` | Viandes et volailles |
-| `poissons` | Poissons et fruits de mer |
-| `produits_laitiers` | Produits laitiers |
-| `oeufs` | Œufs |
-| `boulangerie` | Boulangerie |
-| `epicerie_seche` | Épicerie sèche |
-| `conserves` | Conserves |
-| `surgeles` | Surgelés |
-| `condiments` | Condiments et sauces |
-| `boissons` | Boissons |
-| `collations` | Collations |
-| `autre` | Autre |
+`shelf_life_days` : durée de conservation **proposée** pour un aliment sans date imprimée (fruits et légumes en vrac, produit photographié). Le frontend pré-remplit aujourd'hui + ce nombre de jours, marqué `expiry_is_estimated: true`, et l'utilisateur le corrige s'il veut ; `null` = pas de proposition, l'utilisateur saisit la date ou la laisse vide (statut `unknown`). Viandes, poissons, œufs et produits laitiers : bas des fourchettes du [Cold Food Storage Chart](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts) (USDA/FDA) ; autres catégories : valeurs prudentes de l'équipe. Tout est à valider par l'équipe, et elles sont toutes dans `SHELF_LIFE_DAYS` (`app/services/categories.py`).
+
+| `value` | `label` | `shelf_life_days` |
+|---|---|---|
+| `fruits` | Fruits | 5 |
+| `legumes` | Légumes | 5 |
+| `viandes` | Viandes et volailles | 1 |
+| `poissons` | Poissons et fruits de mer | 1 |
+| `produits_laitiers` | Produits laitiers | 7 |
+| `oeufs` | Œufs | 21 |
+| `boulangerie` | Boulangerie | 3 |
+| `epicerie_seche` | Épicerie sèche | 180 |
+| `conserves` | Conserves | 365 |
+| `surgeles` | Surgelés | 90 |
+| `condiments` | Condiments et sauces | 30 |
+| `boissons` | Boissons | `null` |
+| `collations` | Collations | 30 |
+| `autre` | Autre | `null` |
 
 Ajouter ou renommer une catégorie demande deux changements : `app/services/categories.py` et une migration sur le type `food_category`.
 
@@ -156,6 +158,7 @@ Cycle de vie : `proposed` → `consumed` (via `/consume`) ou `discarded` (via `/
 | GET | `/recipes/{id}` | Détail, avec le stock actuel de chaque ingrédient | 200 `Recipe` |
 | POST | `/recipes/{id}/consume` | L'utilisateur a préparé la recette : décrément du stock, tout ou rien | 200 |
 | POST | `/recipes/{id}/discard` | L'utilisateur refuse la proposition ; le stock n'est pas touché | 200 `Recipe` |
+| PUT | `/recipes/{id}/rating` | Note de 1 à 5 : `{"rating": 4}` ; `{"rating": null}` l'efface ; une nouvelle note remplace l'ancienne. 409 `conflict` si la recette est rejetée | 200 `Recipe` |
 
 ### Entrée — `RecipeCreate`
 
@@ -165,13 +168,17 @@ Cycle de vie : `proposed` → `consumed` (via `/consume`) ou `discarded` (via `/
   "ingredients": [
     { "name": "Oeufs",     "quantity": 4,   "unit": "unit", "inventory_item_id": "uuid-du-lot" },
     { "name": "Épinards",  "quantity": 0.1, "unit": "kg",   "inventory_item_id": "uuid-du-lot" },
-    { "name": "Ciboulette","quantity": 10,  "unit": "g",    "inventory_item_id": null } ],
+    { "name": "Ciboulette","quantity": 10,  "unit": "g",    "inventory_item_id": null,
+      "optional": true, "substitute": "Persil séché" } ],
+  "justification": "Les épinards périment demain",
   "llm_payload": { "model": "...", "raw": "..." } }
 ```
 
 - `instructions` : 1 à 50 étapes ; `ingredients` : 1 à 50, **l'ordre est conservé**.
 - `inventory_item_id` : le lot du stock utilisé (son `id` dans `GET /inventory`). `null` = ingrédient manquant, à acheter.
 - Unités converties comme pour l'inventaire (0,1 kg → 100 g). Pour un ingrédient lié, l'unité **après conversion** doit être celle du lot.
+- `optional` (défaut `false`) : ingrédient facultatif, la recette se fait sans. `substitute` (optionnel, 1 à 120 caractères) : remplacement conseillé, en texte, sans lot lié ; il est lui aussi contrôlé contre les ingrédients exclus.
+- `justification` (optionnelle, 1 à 1000 caractères) : « Pourquoi cette recette ? », écrite par le LLM.
 - `llm_payload` (optionnel, max. 64 Ko) : la sortie brute du LLM, gardée pour le débogage et la présentation. Elle n'est pas renvoyée par l'API.
 
 ### Règles vérifiées par le backend avant l'enregistrement
@@ -189,7 +196,7 @@ Tout est vérifié dans une seule transaction. Au moindre problème, **rien n'es
 | `item_not_found` | Le lot n'existe pas ou appartient à un autre utilisateur |
 | `unit_mismatch` | Unité de l'ingrédient ≠ unité du lot |
 | `insufficient_stock` | Quantité demandée > stock. Si un lot sert à deux ingrédients, les quantités sont additionnées |
-| `excluded_ingredient` | Le nom contient un terme de `excluded_ingredients` du profil. Majuscules, accents et pluriel simple ignorés |
+| `excluded_ingredient` | Le nom, ou le substitut (`field` : `ingredients.N.substitute`), contient un terme de `excluded_ingredients` du profil. Majuscules, accents et pluriel simple ignorés |
 
 Le contrôle des ingrédients exclus est un **filet de sécurité**, pas une garantie. Il ne connaît pas les synonymes (« cacahuète » ne correspond pas à « arachide »). Il peut aussi être trop strict : « lait de coco » est refusé si « lait » est exclu. Le service de génération doit donc déjà respecter les exclusions dans son prompt. En cas de 422, le membre 4 peut corriger la recette ou en générer une autre à partir de `details`.
 
@@ -203,15 +210,18 @@ Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`che
   "created_at": "...", "consumed_at": null,
   "ingredients": [
     { "id": "uuid", "position": 0, "name": "Oeufs", "quantity": 4.0, "unit": "unit",
-      "inventory_item_id": "uuid", "is_missing": false, "available_quantity": 6.0 },
+      "inventory_item_id": "uuid", "is_missing": false, "lot_removed": false, "available_quantity": 6.0,
+      "optional": false, "substitute": null },
     { "id": "uuid", "position": 2, "name": "Ciboulette", "quantity": 10.0, "unit": "g",
-      "inventory_item_id": null, "is_missing": true, "available_quantity": null } ],
+      "inventory_item_id": null, "is_missing": true, "lot_removed": false, "available_quantity": null,
+      "optional": true, "substitute": "Persil séché" } ],
+  "justification": "Les épinards périment demain", "rating": null, "rated_at": null,
   "missing_count": 1, "can_consume": true }
 ```
 
 - `available_quantity` : ce qu'il reste **maintenant** dans le lot. Le stock peut avoir changé depuis l'enregistrement.
 - `can_consume` : `true` si `/consume` réussirait maintenant. Le frontend s'en sert pour activer le bouton « J'ai préparé ce repas ».
-- Si un lot lié est supprimé de l'inventaire, son ingrédient devient manquant (`is_missing: true`).
+- Si un lot lié est supprimé de l'inventaire, ou épuisé par une autre recette, son ingrédient devient manquant (`is_missing: true`) **et** `lot_removed: true` : la recette n'est plus consommable (`can_consume: false`, `/consume` → 409). À distinguer d'un ingrédient manquant dès le départ (`lot_removed: false`), qui est à acheter et ne bloque pas la consommation. Le frontend peut afficher « Œufs : lot épuisé depuis la proposition ».
 
 `RecipeSummary` (liste) : `id`, `title`, `status`, `prep_minutes`, `created_at`, `consumed_at`, `ingredient_count`, `missing_count`.
 
@@ -226,10 +236,10 @@ Ces règles sont des fonctions Python pures dans `app/services/recipes.py` (`che
 | Erreur | Cas |
 |---|---|
 | 404 | Recette inexistante ou d'un autre utilisateur |
-| 409 | Recette déjà consommée ou rejetée ; stock insuffisant ; lot supprimé entre-temps |
+| 409 | Recette déjà consommée ou rejetée ; stock insuffisant ; lot lié supprimé ou épuisé depuis la proposition (`lot_removed`) |
 | 422 | Unité de l'ingrédient ≠ unité du lot |
 
-**Tout ou rien :** si une seule ligne échoue, aucun stock n'est modifié. Les ingrédients manquants sont ignorés. Un lot qui tombe à 0 est supprimé de l'inventaire ; le mouvement reste dans l'historique.
+**Tout ou rien :** si une seule ligne échoue, aucun stock n'est modifié. Les ingrédients manquants dès le départ sont ignorés ; un lot disparu depuis la proposition bloque la consommation. Un lot qui tombe à 0 est supprimé de l'inventaire ; le mouvement reste dans l'historique.
 
 ### `POST /recipes/{id}/discard`
 
@@ -293,7 +303,7 @@ La fonction de calcul (`shopping_needs` dans `app/services/shopping.py`) est pur
 ```json
 { "items": [
   { "name": "Yogourt grec", "quantity": 750, "unit": "g", "category": "produits_laitiers",
-    "expiry_date": "2026-12-02", "expiry_is_estimated": true, "source": "photo",
+    "expiry_date": "2026-12-02", "expiry_is_estimated": false, "source": "photo",
     "confidence": 0.82 } ],
   "warnings": ["Quantité illisible pour « pain »"] }
 ```
@@ -304,7 +314,7 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 
 - Authentification requise (jeton habituel). L'image est vérifiée sur son **contenu** (JPEG, PNG ou WebP), pas sur l'en-tête envoyé, puis traitée en mémoire et **jamais conservée**.
 - Le service **ne devine pas** : une quantité, une unité ou une date illisible vaut `null` (le frontend affiche alors la ligne « à vérifier »), avec un avertissement dans `warnings`. `quantity`/`unit` sont déjà en unités canoniques (`g`, `ml`, `unit`).
-- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`, et l'estimation par catégorie (FoodKeeper) se fait à l'enregistrement, dans `POST /inventory/batch`, qui la marque `expiry_is_estimated: true` (membre 2).
+- `expiry_date` n'est renseignée que si elle est imprimée sur l'emballage (`expiry_is_estimated: false`) ; sinon `null`. Sur l'écran de confirmation, le frontend **propose** alors aujourd'hui + `shelf_life_days` de la catégorie (`GET /categories`), marqué `expiry_is_estimated: true` ; l'utilisateur garde, corrige ou efface cette date avant l'envoi à `POST /inventory/batch`. Le backend n'invente jamais de date : il enregistre ce que l'utilisateur confirme.
 - Au plus 50 produits (limite de `/inventory/batch`).
 
 | Cas | Statut | `error.code` |
@@ -343,7 +353,7 @@ min(`available_minutes`, `max_prep_minutes` du profil). Ensuite : `/recipes/{id}
 
 ```json
 // Entrée
-{ "dish": "Pâtes à la crème", "available_minutes": 45 }
+{ "dish": "Pâtes à la crème", "available_minutes": 45 }   // dish : espaces retirés, puis 1 à 200 caractères
 // Sortie
 { "complete": false, "recipe": null,
   "classification": { "available": [ … ], "missing_required": [ { "name": "Crème 35 %", "quantity": 200.0,
@@ -387,8 +397,8 @@ si l'écriture du journal a échoué (la génération, elle, n'échoue pas pour 
 
 | Route | Réponse |
 |---|---|
-| `GET /generations?limit=20` (1 à 100) | Demandes de l'utilisateur, plus récentes d'abord : `id`, `mode`, `request`, `provider`, `prompt_version`, `outcome`, `recipe_id`, `final_errors`, `attempt_count`, `created_at` |
-| `GET /generations/{id}` | Même chose + `attempts` (`attempt`, `raw_output`, `accepted`, `errors`) ; `404 not_found` si l'entrée n'existe pas ou appartient à un autre utilisateur |
+| `GET /generations?limit=20` (1 à 100) | Demandes de l'utilisateur, plus récentes d'abord : `id`, `mode`, `request`, `provider`, `prompt_version`, `outcome`, `recipe_id`, `final_errors`, `attempt_count`, `cost_usd` (coût estimé de toutes les tentatives, null en mode simulé), `created_at` |
+| `GET /generations/{id}` | Même chose + `attempts` (`attempt`, `raw_output`, `accepted`, `errors`, `input_tokens`, `output_tokens`, `cost_usd`) ; `404 not_found` si l'entrée n'existe pas ou appartient à un autre utilisateur |
 
 `outcome` : `accepted`, `rejected` (aucune tentative valide), `llm_unavailable`, `save_failed` (recette valide,
 mais refusée à l'enregistrement). Le journal est en ajout seul : aucune route ne le modifie ni ne le supprime.

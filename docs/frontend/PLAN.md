@@ -32,11 +32,11 @@ testée, puis démontrée avant de passer à la suivante.
 | 2 | Contrats et client API | Modèles Pydantic, client httpx, erreurs, backend simulé | Membre 2 | 25 nov. ✅ |
 | 3 | Authentification | Connexion, inscription, déconnexion, expiration (401) | Membre 2 | 25 nov. ✅ |
 | 4 | Inventaire | Vues par emplacement, tri, badges de péremption, CRUD, consommation partielle | Membre 2 | 25 nov. ✅ |
-| 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 27 nov. |
+| 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 26 nov. ✅ (extraction simulée) |
 | 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 26 nov. ✅ |
-| 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 30 nov. |
-| 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 2 déc. |
-| 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | épicerie ✅ 26 nov. ; plat ciblé 3 déc. |
+| 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 26 nov. ✅ (sans IA) |
+| 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 1er déc. ✅ (sans justification ni note : backend en attente) |
+| 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | épicerie ✅ 26 nov. ; plat ciblé ✅ 1er déc. |
 | 10 | Qualité et démo | Messages d'erreur, accessibilité, test utilisateurs, scénarios de démo | Tous | 6 déc. |
 
 Les dates sont une proposition : l'examen du 4 décembre réduit la semaine 4. Les bonus
@@ -139,7 +139,18 @@ Testé contre le vrai backend (affichage du seed, ajout puis suppression par l'i
 - **Critères de sortie :** seuils de péremption testés aux bornes ; les unités proposées sont
   uniquement `g`, `ml`, `unite` ; toute écriture passe par l'API.
 
-### Pièce 5 — Ajout par photo et confirmation
+### Pièce 5 — Ajout par photo et confirmation ✅ (extraction simulée)
+
+**Livré (26 nov.) :** photo (caméra) ou import, contrôle de l'image par son contenu,
+étapes affichées pendant l'analyse, écran de confirmation modifiable (`st.data_editor`) :
+produits à vérifier en tête avec la raison (« quantité », « incertain »), ajout et
+suppression de lignes, revalidation avant `POST /inventory/batch` (vraie route, testée
+contre le backend). Sans la route `/ai/extract`, l'écran affiche un message clair et
+renvoie vers la saisie manuelle. **À brancher :** la route du membre 3 (aucun changement
+d'écran prévu si elle respecte la section 7 du contrat).
+
+**Plan initial :**
+
 
 - **Livré :** caméra ou import (JPEG, PNG, WebP, 8 Mo max), indicateur d'étapes pendant
   l'extraction, écran de confirmation `st.data_editor` (lignes incertaines en premier, compteur
@@ -162,7 +173,16 @@ dans `PATCH /profile`. Testé contre le vrai backend (modification puis restaura
   `PUT /api/v1/profile`.
 - **Critères de sortie :** chargement et sauvegarde testés ; valeurs invalides refusées avant envoi.
 
-### Pièce 7 — Tableau de bord
+### Pièce 7 — Tableau de bord ✅ (partie sans IA)
+
+**Livré (26 nov.) :** salutation et moment de repas selon l'heure du navigateur, carte
+« Idée de … » (annonce la suggestion et cite les aliments qui expirent), compteurs dont
+« à acheter », jusqu'à 5 aliments à consommer en priorité, raccourcis, accueil d'un
+inventaire vide. **À brancher :** la suggestion du membre 4 dans la carte « Idée de … »
+quand sa route de génération sera exposée.
+
+**Plan initial :**
+
 
 - **Livré :** suggestion du moment (type de repas déterminé par le backend) dans un fragment isolé
   avec repli « Suggestion indisponible, réessayer » ; 5 aliments à consommer en priorité ; accès
@@ -170,7 +190,22 @@ dans `PATCH /profile`. Testé contre le vrai backend (modification puis restaura
 - **Critères de sortie :** une panne du service de génération n'empêche pas l'affichage du reste
   du tableau de bord.
 
-### Pièce 8 — Repas sur demande et recette
+### Pièce 8 — Repas sur demande et recette ✅ (partie disponible côté backend)
+
+**Livré (1er déc.) :** type de repas (prérempli selon l'heure) et temps disponible, rappel
+du profil appliqué, génération au clic seulement (`POST /recipes/generate`, aucun nouvel
+essai automatique), erreurs `generation_failed`, `llm_unavailable`, `invalid_recipe` et
+délai dépassé affichées comme message clair avec un conseil, jamais comme recette.
+Recettes proposées à rouvrir. Vue Recette : ingrédients avec le stock disponible, étapes
+à cocher, mention « générée par IA », fenêtre « J'ai préparé ce repas » qui récapitule
+les retraits avant confirmation (bouton actif selon `can_consume`), « Pas cette fois »,
+ajout des manquants à la liste (une seule fois), volet « Comment l'IA a produit cette
+réponse » (tentatives et erreurs du validateur). Testé contre le vrai backend (LLM simulé).
+**En attente du backend (B1 à B3) :** « Pourquoi cette recette ? », ingrédients groupés
+obligatoire / facultatif, note de 1 à 5.
+
+**Plan initial :**
+
 
 - **Livré :** formulaire type de repas et temps disponible ; vue Recette : « Pourquoi cette
   recette ? », ingrédients groupés par statut, étapes à cocher, mention « recette générée par IA » ;
@@ -185,7 +220,17 @@ case « dans le panier », « Acheté » qui range l'article dans l'inventaire (
 quantité, date facultative), retrait d'un article ou de tous les articles cochés, mention
 « pour une recette ». Testé contre le vrai backend (ajout, achat, nettoyage).
 
-### Pièce 9 — Plat ciblé et liste d'épicerie
+### Pièce 9 — Plat ciblé et liste d'épicerie ✅
+
+**Livré (1er déc.) :** saisie du plat (vide refusé avant l'appel), trois listes
+(disponibles, manquants obligatoires, manquants facultatifs avec substitut), recette
+verrouillée tant que `complete` vaut `false` (décision du backend, aucun calcul local),
+articles à ajouter avec les obligatoires présélectionnés, ajout une seule fois par
+résultat (un second ajout additionnerait les quantités), volet de trace de génération.
+Testé contre le vrai backend (LLM simulé).
+
+**Plan initial :**
+
 
 - **Livré :** saisie du plat, trois listes (disponibles, manquants obligatoires, manquants
   facultatifs + substitut), recette verrouillée tant qu'un obligatoire manque, bouton

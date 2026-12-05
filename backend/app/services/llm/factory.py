@@ -20,7 +20,8 @@ def make_llm_client(settings: LLMSettings) -> LLMClient:
 
         return FakeLLMClient(responder=dev_responder)
     if settings.llm_provider == "real":
-        return RealLLMClient()
+        key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
+        return RealLLMClient(api_key=key, model=settings.llm_model)
     raise ValueError(f"LLM_PROVIDER inconnu : {settings.llm_provider}")  # impossible : validé par LLMSettings
 
 

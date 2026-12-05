@@ -14,6 +14,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from fridgewise_ui import state
+from tests.conftest import shows
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 DEMO_EMAIL, DEMO_PASSWORD = "demo@fridgewise.dev", "demo1234"
@@ -57,13 +58,13 @@ def _signup(at: AppTest, email: str, password: str, confirm: str | None = None, 
 def test_connexion_reussie_mene_au_tableau_de_bord(mock_mode):
     at = _login(_app(), DEMO_EMAIL, DEMO_PASSWORD)
     assert not at.exception
-    assert "Tableau de bord" in _titles(at)
+    assert shows(at, "Tableau de bord")
     assert any("Bienvenue" in s.value for s in at.success)
 
 
 def test_mauvais_mot_de_passe_reste_sur_la_connexion(mock_mode):
     at = _login(_app(), DEMO_EMAIL, "mauvais-mdp")
-    assert "Tableau de bord" not in _titles(at)
+    assert not shows(at, "Tableau de bord")
     assert any("incorrect" in e for e in _errors(at))
     # Le courriel reste rempli, le mot de passe est effacé.
     assert at.text_input(key="fw-login-email").value == DEMO_EMAIL
@@ -82,7 +83,7 @@ def test_champs_vides(mock_mode):
 
 def test_mot_de_passe_jamais_conserve_apres_connexion(mock_mode):
     at = _login(_app(), DEMO_EMAIL, DEMO_PASSWORD)
-    assert "Tableau de bord" in _titles(at)
+    assert shows(at, "Tableau de bord")
     # Effacé dans le rappel, avant même de quitter l'écran de connexion.
     try:
         remaining = at.session_state["fw-login-password"]
@@ -104,7 +105,7 @@ def test_erreurs_affichees_une_seule_fois(mock_mode):
 def test_inscription_connecte_directement(mock_mode):
     at = _signup(_app(), "nouveau@exemple.ca", "motdepasse1", name="Awa")
     assert not at.exception
-    assert "Tableau de bord" in _titles(at)
+    assert shows(at, "Tableau de bord")
     assert any("Awa" in s.value for s in at.success)
 
 
@@ -121,7 +122,7 @@ def test_mot_de_passe_trop_court(mock_mode):
 
 def test_courriel_deja_pris(mock_mode):
     at = _signup(_app(), DEMO_EMAIL, "motdepasse1")
-    assert "Tableau de bord" not in _titles(at)
+    assert not shows(at, "Tableau de bord")
     assert _errors(at)
 
 
@@ -160,7 +161,7 @@ def live_mode(monkeypatch):
 def test_vrai_backend_connexion_demo(live_mode):
     at = _login(_app(), DEMO_EMAIL, DEMO_PASSWORD)
     assert not at.exception
-    assert "Tableau de bord" in _titles(at)
+    assert shows(at, "Tableau de bord")
 
 
 @live
@@ -174,4 +175,4 @@ def test_vrai_backend_inscription(live_mode):
     email = f"test-{uuid.uuid4().hex[:8]}@exemple.ca"
     at = _signup(_app(), email, "motdepasse1", name="Test")
     assert not at.exception
-    assert "Tableau de bord" in _titles(at)
+    assert shows(at, "Tableau de bord")

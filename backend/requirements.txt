@@ -6,3 +6,6 @@ psycopg[binary,pool]>=3.2
 argon2-cffi>=23.1
 PyJWT>=2.8
 python-multipart>=0.0.9
+# Client réel du LLM (LLM_PROVIDER=real) : Claude via le SDK officiel ; importé seulement dans
+# app/services/llm/real.py, le mode fake et les tests fonctionnent sans lui
+anthropic>=2.16,<3
