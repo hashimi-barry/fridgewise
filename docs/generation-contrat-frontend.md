@@ -3,10 +3,12 @@
 Pour Issa (`tidia224`, membre 1), par le membre 4. Trois routes : `/recipes/generate`,
 `/recipes/target`, `/recipes/suggestion`.
 
-> **État.** `/generate` et `/target` sont sur `develop`. `/suggestion` est dans la **PR #21**, pas
-> encore fusionnée. Les exemples ont été capturés sur le vrai backend (commit `1047250`,
-> PostgreSQL 16, compte démo) ; seuls les `raw_output` sont raccourcis (`…`). Règles internes du
-> module : [`generation.md`](generation.md). Contrat général : [`api-contracts.md`](api-contracts.md).
+> **État (5 décembre).** Les trois routes sont sur `develop`, et le client réel est branché sur
+> **Claude Haiku 5.5** (`LLM_PROVIDER=real`). Les exemples ont été capturés le 1er décembre sur le
+> vrai backend (commit `1047250`, PostgreSQL 16, compte démo, `LLM_PROVIDER=fake`) ; seuls les
+> `raw_output` sont raccourcis (`…`). Ils ne montrent pas les champs ajoutés depuis (section 2), et
+> leur `shopping_list` a été corrigée à la main (facultatifs exclus). Règles internes du module :
+> [`generation.md`](generation.md). Contrat général : [`api-contracts.md`](api-contracts.md).
 
 ## 1. L'essentiel
 
@@ -37,8 +39,9 @@ inconnus sont refusés (422).
 
 ### `Recipe`
 
-Le même objet que `GET /recipes/{id}`, donc le modèle `Recipe` actuel du frontend
-(`contracts/recipes.py`) convient.
+Le même objet que `GET /recipes/{id}`. Le modèle `Recipe` du frontend (`contracts/recipes.py`)
+ignore les champs qu'il ne connaît pas : il lit la réponse sans erreur, mais il lui manque
+`justification`, `rating`, `rated_at`, `optional`, `substitute` et `lot_removed` (écart F6).
 
 | Champ | Type | Sens |
 |---|---|---|
@@ -49,27 +52,33 @@ Le même objet que `GET /recipes/{id}`, donc le modèle `Recipe` actuel du front
 | `instructions` | liste de textes | Étapes |
 | `status` | `proposed`, `consumed`, `discarded` | `proposed` à la création |
 | `created_at`, `consumed_at` | horodatage (`consumed_at` null au départ) | |
+| `justification` | texte ou null | « Pourquoi cette recette ? », écrite par le LLM (null pour une recette ancienne) |
+| `rating`, `rated_at` | entier de 1 à 5 ou null ; horodatage ou null | Note de l'utilisateur (`PUT /recipes/{id}/rating`) |
 | `ingredients[]` | voir ci-dessous | |
 | `missing_count` | entier | Nombre d'ingrédients sans lot |
-| `can_consume` | booléen | `/consume` réussirait maintenant (les manquants sont ignorés) |
+| `can_consume` | booléen | `/consume` réussirait maintenant (les facultatifs manquants sont ignorés) |
 
 `ingredients[]` : `id`, `position`, `name`, `quantity`, `unit` (`g`, `ml`, `unit`),
 `inventory_item_id` (null si manquant), `is_missing`, `available_quantity` (stock actuel du lot, null si
-manquant).
+manquant), `optional` (vrai = facultatif), `substitute` (remplacement conseillé, texte ou null),
+`lot_removed` (voir ci-dessous).
 
-**Dans une recette enregistrée par ces trois routes, au moment où elle est créée, un ingrédient
-`is_missing: true` est toujours facultatif** : un obligatoire manquant est refusé par `/generate` et
-`/suggestion`, et un `/target` incomplet n'est pas enregistré.
+Au moment où une recette est créée par ces trois routes, un ingrédient `is_missing: true` est
+toujours `optional: true` : un obligatoire manquant est refusé par `/generate` et `/suggestion`, et
+un `/target` incomplet n'est pas enregistré.
 
-**Ce n'est plus vrai ensuite.** Si un lot est supprimé, ou épuisé par une autre recette, l'ingrédient
-devient `is_missing: true` et `can_consume` **reste `true`** (écart B10). Garder la liste des manquants
-d'origine avec la réponse de génération, et la comparer à celle de `GET /recipes/{id}`.
+**Lot disparu depuis.** Si un lot est supprimé, ou épuisé par une autre recette, l'ingrédient passe
+à `is_missing: true` **et** `lot_removed: true`, et `can_consume` devient `false` : `/consume` répond
+`409 conflict`. L'écran Recette affiche alors quel ingrédient a disparu.
+
+**Note.** `PUT /recipes/{id}/rating` avec `{"rating": 4}` (1 à 5) ; `{"rating": null}` efface la note.
+Réponse : la `Recipe` à jour. `409 conflict` si la recette a été rejetée.
 
 ### `generation`
 
 | Champ | Type | Usage |
 |---|---|---|
-| `provider` | `fake` ou `real` | Peut servir à afficher « simulation » en démo |
+| `provider` | `fake`, ou `anthropic/<modèle>` (ex. `anthropic/claude-haiku-5-5`), 40 caractères au plus | Afficher « simulation » si `fake` |
 | `prompt_version` | texte (`v2`) | Trace |
 | `attempts[]` | `attempt` (1 à 3), `raw_output` (null si le LLM n'a pas répondu), `accepted`, `errors[]` (`field`, `code`, `message`) | Trace, à ne pas afficher |
 | `log_id` | uuid ou null | Entrée de `GET /generations/{id}` ; null si l'écriture du journal a échoué (pas une erreur) |
@@ -163,8 +172,7 @@ recette a un type. Ne pas s'en servir pour un titre dans ce cas.
     ]
   },
   "shopping_list": [
-    { "name": "Crème 35 %", "quantity": 200.0, "unit": "ml" },
-    { "name": "Basilic", "quantity": 5.0, "unit": "g" }
+    { "name": "Crème 35 %", "quantity": 200.0, "unit": "ml" }
   ],
   "generation": {
     "provider": "fake",
@@ -218,7 +226,7 @@ facultatifs peuvent manquer.
       { "name": "Basilic", "quantity": 5.0, "unit": "g", "inventory_item_id": null, "substitute": "Persil séché" }
     ]
   },
-  "shopping_list": [ { "name": "Basilic", "quantity": 5.0, "unit": "g" } ],
+  "shopping_list": [],
   "generation": {
     "provider": "fake",
     "prompt_version": "v2",
@@ -232,7 +240,12 @@ facultatifs peuvent manquer.
 
 - `substitute` est un **texte conseillé**, sans lot lié : il n'est pas garanti en stock et `/consume` ne
   le décompte pas.
-- `shopping_list` contient les obligatoires **et** les facultatifs. C'est un affichage : rien n'est ajouté.
+- `shopping_list` ne contient que les **obligatoires** manquants : les facultatifs n'y sont jamais
+  (décision d'équipe du 2 décembre), donc elle est vide quand `complete` vaut `true`. C'est un
+  affichage : rien n'est ajouté.
+- Avec `LLM_PROVIDER=fake`, le LLM de développement construit maintenant une recette crédible pour le
+  plat demandé, avec des obligatoires manquants si le stock ne les a pas : `complete: false` se voit
+  en local (demander un plat dont le stock n'a pas les ingrédients principaux).
 
 ## 5. `POST /api/v1/recipes/suggestion` — Tableau de bord
 
@@ -277,8 +290,12 @@ Dans tous les cas d'erreur **reçue** ci-dessus, la génération n'a pas renvoy�
 
 **Cas à part : délai dépassé** (`timeout` côté client, `read=90 s`) ou coupure (`network_error`). Le
 backend peut avoir fini et enregistré une recette : proposer de vérifier les recettes proposées
-(`GET /recipes?status=proposed`) avant un nouvel essai. Une génération peut faire jusqu'à 3 appels au
-LLM, donc durer longtemps avec un vrai fournisseur (aucun n'est branché pour l'instant).
+(`GET /recipes?status=proposed`) avant un nouvel essai. Avec Claude Haiku 5.5, une tentative prend
+environ 7 s (9,5 s pour 95 % des cas, mesuré sur 80 générations le 5 décembre) ; une génération peut
+en faire jusqu'à 3. Le délai de 90 s du client suffit donc en temps normal.
+
+Parmi les codes que `details.errors` peut contenir : `expired_item` (le LLM a utilisé un lot
+périmé ; il est refusé, puis le LLM recommence).
 
 `generation_failed` (`raw_output` raccourci, tentatives 2 et 3 omises) :
 
@@ -359,13 +376,13 @@ LLM, donc durer longtemps avec un vrai fournisseur (aucun n'est branché pour l'
 3. `complete: false` :
    - pas de recette à afficher : dire ce qui manque (`missing_required`) ;
    - « Ajouter les manquants à la liste » : un `POST /shopping-list` par ligne de `shopping_list`
-     (mêmes champs `name`, `quantity`, `unit`) ; laisser l'utilisateur décocher les facultatifs ;
+     (mêmes champs `name`, `quantity`, `unit`) ; on peut laisser décocher une ligne ;
    - désactiver le bouton après l'ajout : un second envoi **additionnerait** les quantités ;
    - si un ajout échoue au milieu, ne renvoyer que les lignes restantes.
 4. `complete: true` :
    - lien vers l'écran Recette (`recipe.id`) ;
-   - s'il manque des facultatifs, `POST /shopping-list/from-recipe/{recipe.id}` (une seule fois :
-     ensuite `409 already_added`), **pas** d'ajout ligne par ligne.
+   - rien à ajouter à la liste : `shopping_list` est vide, et `from-recipe` n'ajoute jamais les
+     facultatifs. Afficher leurs substituts (`missing_optional[].substitute`).
 
 ### Suggestion (`dashboard.py`)
 
@@ -382,47 +399,41 @@ LLM, donc durer longtemps avec un vrai fournisseur (aucun n'est branché pour l'
 
 ### Recette (`recipe.py`)
 
-1. Toujours recharger avec `GET /recipes/{id}` : le stock a pu changer depuis la génération. Si un
-   ingrédient est devenu manquant depuis, avertir avant « J'ai préparé ce repas » (écart B10).
-2. « J'ai préparé ce repas » : désactivé si `can_consume` est faux ; confirmation, puis
+1. Toujours recharger avec `GET /recipes/{id}` : le stock a pu changer depuis la génération. Un
+   ingrédient `lot_removed: true` a disparu du stock : le signaler (la recette n'est plus consommable).
+2. Afficher `justification` (« Pourquoi cette recette ? ») si elle existe, et pour chaque ingrédient
+   s'il est facultatif (`optional`) avec son `substitute`.
+3. « J'ai préparé ce repas » : désactivé si `can_consume` est faux ; confirmation, puis
    `POST /recipes/{id}/consume`. Réponse `{recipe_id, consumed: [{item_id, name, quantity, unit, remaining}]}`.
-   `409 conflict` : stock insuffisant ou recette déjà consommée ; recharger. Les ingrédients manquants
-   ne sont pas décomptés : la confirmation ne doit annoncer que ceux qui ont un lot.
-3. « Non merci » : `POST /recipes/{id}/discard`, seulement si `status` est `proposed`.
-4. Manquants : `POST /shopping-list/from-recipe/{id}`, seulement si `status` est `proposed` et avant
-   `/consume`. `items` peut être vide : rien ne manquait.
+   `409 conflict` : stock insuffisant, lot disparu ou recette déjà consommée ; recharger. Les
+   facultatifs manquants ne sont pas décomptés : la confirmation n'annonce que ceux qui ont un lot.
+4. « Non merci » : `POST /recipes/{id}/discard`, seulement si `status` est `proposed`.
+5. Manquants : `POST /shopping-list/from-recipe/{id}`, seulement si `status` est `proposed` et avant
+   `/consume`. N'ajoute que les obligatoires (un lot disparu compris) ; `items` peut être vide.
+6. Note de 1 à 5 : `PUT /recipes/{id}/rating` (section 2), sur une recette proposée ou consommée.
 
-## 8. Écarts constatés
+## 8. Écarts restants
 
-Vérifiés le 1er décembre ; aucun fichier du frontend n'a été modifié.
+Vérifiés le 5 décembre sur `develop`. Les écarts réglés depuis le 1er décembre ont été retirés ; les
+numéros des autres sont conservés.
 
 ### À corriger dans le frontend (membre 1)
 
 | # | Où | Écart |
 |---|---|---|
-| F1 | `navigation.py:80` | Tableau de bord : `/generate (à définir)` → `POST /api/v1/recipes/suggestion` |
-| F2 | `navigation.py:120` | Repas sur demande : `/generate` est défini, retirer « (membre 4, à définir) » |
-| F3 | `navigation.py:129` | Plat ciblé : `/generate` → `POST /api/v1/recipes/target`, plus `POST /shopping-list` et `/shopping-list/from-recipe/{id}` |
-| F4 | `target_dish.py`, `recipe.py`, `meal_on_demand.py`, `dashboard.py` | Écrans encore vides (`placeholder`), donc pas d'erreur d'appel, mais rien n'est branché |
-| F5 | `dashboard.py` | Le texte cite « déjeuner, dîner, collation » : il manque **souper** |
-| F6 | `api/base.py`, `api/http.py`, `api/mock.py` | Aucune méthode pour les trois routes ; aucun modèle pour `generation`, `classification`, `shopping_list` |
-| F7 | `tests/contract/openapi.json` | Les trois routes sont absentes : lancer `python frontend/scripts/update_openapi_snapshot.py` (après la fusion de la PR #21 pour `/suggestion`) |
+| F1 | `navigation.py:83`, `views/dashboard.py` | `/suggestion` est sur `develop` (PR #21 fusionnée) : retirer « (PR #21, en attente) ». La carte du tableau de bord annonce encore « La suggestion automatique arrive bientôt » : rien n'est branché |
+| F5 | `fridgewise_ui/dashboard.py` (`meal_moment`) | Les plages horaires recopient celles du backend, avec un écart : de 14 h à 14 h 59, le frontend dit « collation », `/suggestion` dit `diner`. Pour la suggestion, afficher le `meal_type` reçu (B9) |
+| F6 | `api/base.py`, `api/http.py`, `api/mock.py`, `contracts/recipes.py` | Pas de méthode pour `POST /recipes/suggestion` ni `PUT /recipes/{id}/rating`. Le modèle `Recipe` n'a pas `justification`, `rating`, `rated_at`, ni, pour les ingrédients, `optional`, `substitute`, `lot_removed` (section 2) |
+| F7 | `tests/contract/openapi.json` | Instantané ancien : `/recipes/suggestion` et `/recipes/{recipe_id}/rating` absents, ainsi que les nouveaux champs. Lancer `python frontend/scripts/update_openapi_snapshot.py` |
 | F8 | `api/errors.py` (`from_payload`) | Ne lit `details` que si c'est une **liste** : pour `generation_failed` et `llm_unavailable` (objet), `details` est vide. `code` et `message` sont bons, donc suffisant pour l'affichage ; à savoir si l'on veut `log_id` |
-| F9 | `api/errors.py` (`retryable`) | Vrai pour `timeout` et `network_error` : sans danger pour un `GET`, mais ici un nouvel essai peut **créer une deuxième recette**. Faux pour `generation_failed`, qu'on peut pourtant retenter à la main |
-| F10 | `components.py` (`show_api_error`) | Affiche les 5 premiers `details` : pour `validation_error`, ce sont des messages en anglais. Valider avant l'envoi |
-| F11 | `PLAN.md`, pièce 9 | « Recette verrouillée tant qu'un obligatoire manque » : dans ce cas il n'y a **aucune** recette à verrouiller (`recipe: null`) |
+| F9 | `api/errors.py` (`retryable`), `components.py` (`show_api_error`) | Vrai pour `timeout` et `network_error` : après une génération, l'écran affiche « Vous pouvez réessayer dans un instant », puis le conseil de vérifier d'abord les recettes proposées. Les deux messages se contredisent, et un nouvel essai peut **créer une deuxième recette** |
+| F12 | `views/recipe.py` | La docstring dit encore « en attente du backend (B1 à B3) » : la justification, les facultatifs avec substitut et la note sont disponibles. Afficher aussi `lot_removed` (section 7, écran Recette) |
+| F13 | `views/target_dish.py` | `shopping_list` ne contient plus de facultatifs : « les obligatoires sont présélectionnés » et le bouton « Ajouter les facultatifs à la liste » (cas `complete: true`, où la liste est désormais vide) ne servent plus |
 
 ### À décider ou à faire côté backend (membres 2 et 4)
 
 | # | Écart | Conséquence pour l'interface |
 |---|---|---|
-| B1 | `justification` absente de `Recipe` | « Pourquoi cette recette ? » impossible sur l'écran Recette. Elle n'existe que dans `raw_output` (JSON du LLM, parfois entouré d'un bloc Markdown) : **ne pas l'analyser**, attendre que l'API l'expose |
-| B2 | `statut` et `substitut` absents de `Recipe` | Le statut se déduit (section 2). Le substitut n'est disponible que dans la réponse de `/target`, perdu ensuite |
-| B3 | Pas de route pour la note de 1 à 5 | Ne pas livrer cette partie de l'écran |
-| B4 | `/target` accepte un `dish` fait d'espaces (`"   "` → 200, recette quelconque enregistrée) | Contrôler avant l'envoi |
-| B5 | Avec `LLM_PROVIDER=fake`, un `/target` réussi répond **toujours** `complete: true`, avec 3 aliments du stock sans rapport avec le plat | Impossible de voir `complete: false` en local : utiliser l'exemple de la section 4 dans `mock.py` |
-| B6 | Inventaire vide : `generation_failed` (422), sans code particulier | Vérifier `GET /inventory` avant d'appeler si l'on veut un message précis |
-| B7 | `from-recipe` et `shopping_list` incluent les facultatifs | Décision d'équipe en attente ; d'ici là, l'écran Plat ciblé peut laisser décocher (cas `complete: false`) |
+| B6 | Inventaire vide : `generation_failed` (422), sans code particulier | Vérifier `GET /inventory` avant d'appeler (c'est ce que fait déjà Repas sur demande) |
 | B8 | `/generate` exige un corps, `/suggestion` non | Envoyer `{}` à `/generate` |
-| B9 | Plages horaires de `/suggestion` non validées | Utiliser le `meal_type` reçu |
-| B10 | Lot supprimé ou épuisé : `recipe_ingredients.inventory_item_id` passe à null (`on delete set null`), l'ingrédient obligatoire devient « manquant » et `can_consume` reste `true` ; `/consume` réussit sans lui | Vérifié sur PostgreSQL (omelette dont le lot d'oeufs est supprimé : `/consume` répond 200). Avertir si la liste des manquants a changé |
+| B9 | Plages horaires de `/suggestion` non validées par l'équipe | Utiliser le `meal_type` reçu |
