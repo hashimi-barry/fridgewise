@@ -29,7 +29,7 @@
 | 403 | `forbidden` | Accès refusé par la RLS |
 | 404 | `not_found` | Ressource absente (ou appartenant à un autre utilisateur) |
 | 409 | `conflict`, `email_taken`, `duplicate`, `already_added` | Stock insuffisant, recette déjà consommée ; courriel déjà inscrit ; doublon dans la liste d'épicerie ; recette déjà ajoutée à la liste |
-| 422 | `validation_error`, `unprocessable`, `constraint_violation`, `invalid_recipe`, `generation_failed` | Corps invalide, unité incompatible ; recette refusée par les règles (`details` = problèmes) ; aucune recette générée valide après 3 tentatives |
+| 422 | `validation_error`, `unprocessable`, `constraint_violation`, `invalid_recipe`, `generation_failed`, `empty_inventory` | Corps invalide, unité incompatible ; recette refusée par les règles (`details` = problèmes) ; aucune recette générée valide après 3 tentatives |
 | 502 | `llm_unavailable` | Le LLM n'a pas répondu (génération) |
 | 429 | `rate_limited` | Trop de tentatives de connexion |
 | 500 / 503 | `database_error`, `database_unavailable` | Erreur interne ; base PostgreSQL arrêtée |
@@ -328,7 +328,7 @@ Le frontend retire `confidence` avant l'envoi à `/inventory/batch` (champ incon
 ### Génération — `POST /recipes/generate`, `/recipes/target` et `/recipes/suggestion` (membres 2 et 4) — **implémenté**
 
 Format de sortie du LLM, règles du validateur et boucle de régénération : voir [`generation.md`](generation.md).
-Le fournisseur se choisit avec la variable `LLM_PROVIDER` (`fake` par défaut : aucun appel réseau).
+Le fournisseur se choisit avec la variable `LLM_PROVIDER` (`fake` par défaut : aucun appel réseau). L'extraction (`/ai/extract`) a sa propre variable, `VISION_PROVIDER` (`fake` par défaut).
 
 Le backend lit l'inventaire (trié par péremption) et le profil, lance la génération (1 appel + 2 régénérations
 au plus), puis enregistre la recette acceptée **par le même chemin que `POST /recipes`** (revérification
@@ -337,7 +337,7 @@ complète dans une transaction).
 **`POST /recipes/generate`** → `201`
 
 ```json
-// Entrée (tous les champs sont facultatifs)
+// Entrée (tous les champs sont facultatifs ; le corps aussi, depuis le 7 décembre)
 { "meal_type": "souper", "available_minutes": 30 }
 // Sortie
 { "recipe": { /* Recipe, section 4 : id, status "proposed", ingredients… */ },
@@ -389,6 +389,7 @@ Mêmes erreurs que `/generate`. Journal : `mode = 'suggestion'`, et `request` co
 | 422 | `generation_failed` | `errors` (dernière tentative) et `generation` (toutes les tentatives) |
 | 502 | `llm_unavailable` | `generation` (la dernière tentative a `raw_output: null`) |
 | 422 | `invalid_recipe` | Stock modifié pendant la génération : recette refusée à l'enregistrement |
+| 422 | `empty_inventory` | `/generate` et `/suggestion` : aucun aliment non périmé en stock. Le LLM n'est pas appelé, rien n'est journalisé. `/target` reste possible (tout y est à acheter) |
 
 **Journal des générations (livrable 7)** — chaque appel à `/generate` ou `/target`, réussi ou non, est
 enregistré avec toutes ses tentatives (tables `generation_runs` / `generation_attempts`, migration 0005).

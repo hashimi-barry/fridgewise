@@ -42,5 +42,3 @@ def build_instruction(today: date | None = None) -> str:
     day = today or app_today()  # date du jour dans le fuseau de l'application
     return f"Date du jour : {day.isoformat()}. Extrais les produits de cette image selon les règles."
 
-
-INSTRUCTION = build_instruction()

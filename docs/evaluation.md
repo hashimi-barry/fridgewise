@@ -115,6 +115,6 @@ Les photos sont seulement chez Mouctar, donc seuls les tests qui n'en ont pas be
 
 ## 8. Suite
 
-- Le client de production `RealVisionClient` (`vision.py`) **n'est pas encore branché** : avec `LLM_PROVIDER=real`, `/api/v1/ai/extract` répond 502 pour l'instant. À faire ensuite, en reprenant la façon de faire de Lamine pour la génération.
+- Le client de production `RealVisionClient` (`vision.py`) **n'est pas encore branché** : avec `VISION_PROVIDER=real`, `/api/v1/ai/extract` répond 502 pour l'instant. Depuis le 7 décembre, l'extraction a sa propre variable : `LLM_PROVIDER=real` (génération) la laisse en mode simulé. À faire ensuite, en reprenant la façon de faire de Lamine pour la génération.
 - Ajouter de nouvelles photos pour une mesure indépendante, si le temps le permet.
 - Répéter la démonstration avant le 11 décembre.

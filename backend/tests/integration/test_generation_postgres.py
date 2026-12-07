@@ -168,3 +168,15 @@ def test_tokens_and_cost_are_journaled(api, admin, new_user):
     plain = api.post("/api/v1/recipes/generate", headers=alice, json={}).json()["generation"]["log_id"]
     plain_detail = api.get(f"/api/v1/generations/{plain}", headers=alice).json()
     assert plain_detail["cost_usd"] is None and plain_detail["attempts"][0]["input_tokens"] is None
+
+
+def test_empty_inventory_and_no_body(api, admin, new_user):
+    """B6 : 422 empty_inventory sans journal ; B8 : /generate sans corps."""
+    _, alice, _ = new_user()
+    for url in ("/api/v1/recipes/generate", "/api/v1/recipes/suggestion"):
+        resp = api.post(url, headers=alice)
+        assert resp.status_code == 422 and resp.json()["error"]["code"] == "empty_inventory", resp.text
+    assert api.get("/api/v1/generations", headers=alice).json() == []
+
+    _stock(api, alice, "Oeufs", 6, "unit")
+    assert api.post("/api/v1/recipes/generate", headers=alice).status_code == 201
