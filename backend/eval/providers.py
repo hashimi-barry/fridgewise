@@ -29,6 +29,13 @@ from typing import Any
 
 from app.services.llm.client import LLMUnavailableError
 
+try:  # certificats du système (macOS) : le Python d'un environnement virtuel n'a parfois aucun certificat
+    import truststore
+
+    truststore.inject_into_ssl()
+except ImportError:  # sans truststore : certificats par défaut de Python
+    pass
+
 BACKEND = Path(__file__).resolve().parent.parent
 
 Post = Callable[[str, dict[str, str], dict[str, Any], float], dict[str, Any]]
@@ -62,7 +69,8 @@ def post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeou
         detail = exc.read().decode("utf-8", "replace")[:300]
         raise LLMUnavailableError(f"HTTP {exc.code} : {detail}") from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise LLMUnavailableError(f"Appel impossible : {type(exc).__name__}") from exc
+        cause = str(getattr(exc, "reason", "") or exc)[:200]  # jamais la clé : elle n'est que dans les en-têtes
+        raise LLMUnavailableError(f"Appel impossible : {type(exc).__name__} ({cause})") from exc
 
 
 class AnthropicVisionClient:
@@ -77,7 +85,7 @@ class AnthropicVisionClient:
         api_key: str | None = None,
         post: Post = post_json,
         timeout: float = 90.0,
-        max_tokens: int = 2000,
+        max_tokens: int = 4000,
     ) -> None:
         self.model = model
         self.price_in, self.price_out = price_in, price_out
@@ -86,9 +94,11 @@ class AnthropicVisionClient:
         self._timeout = timeout
         self._max_tokens = max_tokens
         self.last_usage: tuple[int, int] | None = None
+        self.last_stop: str | None = None  # raison d'arrêt (ex. max_tokens = réponse tronquée)
 
     def extract(self, image: bytes, media_type: str, system: str, instruction: str) -> str:
         self.last_usage = None
+        self.last_stop = None
         headers = {"x-api-key": self._api_key or read_key("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01"}
         payload = {
             "model": self.model,
@@ -114,6 +124,7 @@ class AnthropicVisionClient:
         data = self._post(self.URL, headers, payload, self._timeout)
         usage = data.get("usage") or {}
         self.last_usage = (int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0)))
+        self.last_stop = data.get("stop_reason")
         texts = [b.get("text", "") for b in data.get("content", []) if b.get("type") == "text"]
         if not texts:
             raise LLMUnavailableError("Réponse sans texte")

@@ -24,6 +24,7 @@ import json
 import os
 import sys
 import time
+from datetime import date
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -47,11 +48,12 @@ from app.services.extraction.evaluation import (
     summarize,
 )
 from app.services.extraction.parsing import ExtractionError, parse_extraction
-from app.services.extraction.prompts import INSTRUCTION, SYSTEM_PROMPT
+from app.services.extraction.prompts import SYSTEM_PROMPT, build_instruction
 from app.services.extraction.vision import FakeVisionClient, VisionClient
 from app.services.llm.client import LLMUnavailableError
 
 EVAL_DIR = BACKEND.parent / "data" / "eval"
+REFERENCE_DATE = date(2026, 12, 3)  # date du jour des annotations : les dates sans année en dépendent
 LABELS = {"name": "Nom", "quantity": "Quantité", "unit": "Unité", "date": "Date"}
 
 
@@ -97,7 +99,7 @@ def run_case(client: VisionClient, case: PhotoCase, photos: Path, allow_missing:
         client.current = case.photo
     start = time.perf_counter()
     try:
-        raw = client.extract(data, media_type, SYSTEM_PROMPT, INSTRUCTION)
+        raw = client.extract(data, media_type, SYSTEM_PROMPT, build_instruction(REFERENCE_DATE))
         latency = time.perf_counter() - start
     except LLMUnavailableError as exc:
         return RunRecord(case.photo, case.kind, "unavailable", time.perf_counter() - start, detail=str(exc)), None
@@ -105,7 +107,11 @@ def run_case(client: VisionClient, case: PhotoCase, photos: Path, allow_missing:
     try:
         result = parse_extraction(raw)
     except ExtractionError as exc:
-        return RunRecord(case.photo, case.kind, "invalid_json", latency, *usage, detail=str(exc)), None
+        stop = getattr(client, "last_stop", None)
+        extrait = raw.strip().replace("\n", " ")
+        extrait = extrait if len(extrait) <= 400 else f"{extrait[:200]} […] {extrait[-200:]}"
+        detail = f"{exc} | arrêt={stop} | {len(raw)} caractères | {extrait}"
+        return RunRecord(case.photo, case.kind, "invalid_json", latency, *usage, detail=detail), None
     return RunRecord(case.photo, case.kind, "ok", latency, *usage), result
 
 

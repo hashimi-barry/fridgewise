@@ -15,7 +15,7 @@ from app.deps import CurrentUser, get_current_user
 from app.errors import AppError
 from app.schemas.extraction import ExtractionResult
 from app.services.extraction.parsing import ExtractionError, parse_extraction
-from app.services.extraction.prompts import INSTRUCTION, SYSTEM_PROMPT
+from app.services.extraction.prompts import SYSTEM_PROMPT, build_instruction
 from app.services.extraction.vision import VisionClient, get_vision_client
 from app.services.llm.client import LLMUnavailableError
 
@@ -55,7 +55,7 @@ def extract(
         raise AppError(400, "invalid_image", "Format non pris en charge : envoyer une image JPEG, PNG ou WebP")
 
     try:
-        raw = vision.extract(data, media_type, SYSTEM_PROMPT, INSTRUCTION)
+        raw = vision.extract(data, media_type, SYSTEM_PROMPT, build_instruction())
     except LLMUnavailableError as exc:
         logger.warning("Service de vision indisponible: %s", exc)
         raise AppError(502, "llm_unavailable", "Le service d'extraction est indisponible, réessayez") from exc
