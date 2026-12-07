@@ -82,11 +82,15 @@ class RealVisionClient:
     provider = "real"
 
     def extract(self, image: bytes, media_type: str, system: str, instruction: str) -> str:
-        raise LLMUnavailableError("Fournisseur de vision non configuré (LLM_PROVIDER=real)")
+        raise LLMUnavailableError("Fournisseur de vision non configuré (VISION_PROVIDER=real)")
 
 
 def get_vision_client() -> VisionClient:
-    """Dépendance FastAPI : choisit selon LLM_PROVIDER (même variable que la génération)."""
-    if get_llm_settings().llm_provider == "fake":
+    """Dépendance FastAPI : choisit selon VISION_PROVIDER (défaut : fake).
+
+    Variable distincte de LLM_PROVIDER : la génération peut appeler Claude pendant que
+    l'extraction reste simulée, tant que RealVisionClient n'est pas branché.
+    """
+    if get_llm_settings().vision_provider == "fake":
         return FakeVisionClient()
     return RealVisionClient()

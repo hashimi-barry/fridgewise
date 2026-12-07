@@ -16,6 +16,7 @@ journalisation sont faits par le backend (membre 2).
 |---|---|---|---|
 | `LLM_PROVIDER` | `fake` (réponses simulées, aucun appel réseau), `real` (Claude, via le SDK `anthropic`) | `fake` | `app/services/llm/settings.py` |
 | `LLM_MODEL` | identifiant du modèle Claude appelé quand `LLM_PROVIDER=real` | `claude-haiku-5-5` | `app/services/llm/settings.py` |
+| `VISION_PROVIDER` | extraction des photos seulement (`/ai/extract`) : `fake` ou `real` ; indépendante de `LLM_PROVIDER` | `fake` | `app/services/llm/settings.py` |
 | `ANTHROPIC_API_KEY` | clé d'API Anthropic, **uniquement** dans `backend/.env` (ignoré par git) | aucune | `app/services/llm/settings.py` |
 
 Valeur inconnue → erreur au démarrage.
@@ -230,11 +231,11 @@ Le module **n'écrit rien** dans la liste et ne recalcule pas les manquants : il
 
 Le membre 4 ne modifie aucun fichier existant. Pour intégrer le module :
 
-- [ ] Ajouter `LLM_PROVIDER=fake` dans `backend/.env.example` (avec le commentaire de la section ci-dessus).
-- [ ] Ajouter le SDK `anthropic` dans `backend/requirements.txt` (testé avec `anthropic==2.16.0`,
+- [x] Ajouter `LLM_PROVIDER=fake` dans `backend/.env.example` (avec le commentaire de la section ci-dessus).
+- [x] Ajouter le SDK `anthropic` dans `backend/requirements.txt` (testé avec `anthropic==2.16.0`,
       par exemple `anthropic>=2.16,<3`). Sans lui, `LLM_PROVIDER=real` répond 502
       « SDK anthropic non installé » ; les tests et `LLM_PROVIDER=fake` fonctionnent sans lui.
-- [ ] `backend/.env.example` : le commentaire de `LLM_PROVIDER` dit encore « real = pas encore
+- [x] `backend/.env.example` : le commentaire de `LLM_PROVIDER` disait « real = pas encore
       branché » ; le remplacer par « real = Claude (SDK anthropic), clé ANTHROPIC_API_KEY requise »
       et ajouter `LLM_MODEL=claude-haiku-5-5` (facultatif, c'est le défaut).
 - [x] Jetons et coût de chaque tentative enregistrés dans le journal (migration 0008 :

@@ -130,7 +130,7 @@ def test_default_dev_mode_returns_a_demo_receipt(monkeypatch):
 
 
 def test_real_provider_not_configured_gives_502(monkeypatch):
-    monkeypatch.setenv("LLM_PROVIDER", "real")
+    monkeypatch.setenv("VISION_PROVIDER", "real")  # variable de l'extraction depuis le 7 décembre
     from app.services.llm.settings import get_llm_settings
     get_llm_settings.cache_clear()
     app = create_app(database=NoDatabase())
@@ -139,3 +139,17 @@ def test_real_provider_not_configured_gives_502(monkeypatch):
         resp = _post(c)
     get_llm_settings.cache_clear()
     assert resp.status_code == 502
+
+
+def test_llm_provider_real_keeps_extraction_simulated(monkeypatch):
+    """LLM_PROVIDER=real (génération) ne touche plus l'extraction : VISION_PROVIDER reste fake."""
+    monkeypatch.setenv("LLM_PROVIDER", "real")
+    monkeypatch.delenv("VISION_PROVIDER", raising=False)
+    from app.services.llm.settings import get_llm_settings
+    get_llm_settings.cache_clear()
+    app = create_app(database=NoDatabase())
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(USER_ID, "t@x.dev")
+    with TestClient(app, raise_server_exceptions=False) as c:
+        resp = _post(c)
+    get_llm_settings.cache_clear()
+    assert resp.status_code == 200 and resp.json()["items"]  # client simulé : produits fictifs

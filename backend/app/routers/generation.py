@@ -13,6 +13,8 @@ Erreurs propres à ces routes (format commun, voir app/errors.py) :
 - 502 `llm_unavailable` : le LLM n'a pas répondu ; `details.generation` = tentatives faites.
 - 422 `invalid_recipe` : recette acceptée mais refusée à l'enregistrement (stock modifié
   pendant la génération) ; rien n'est enregistré.
+- 422 `empty_inventory` (/generate, /suggestion) : aucun aliment non périmé ; le LLM n'est pas
+  appelé et rien n'est journalisé.
 
 Journal (livrable 7) : chaque demande, réussie ou non, est écrite dans generation_runs /
 generation_attempts (migration 0005) avec toutes ses tentatives ; `generation.log_id` donne
@@ -132,6 +134,12 @@ class _Journal:
 
 
 def _run(llm: LLMClient, ctx: GenerationContext, journal: _Journal) -> GenerationResult:
+    # B6 : rien d'utilisable en stock -> inutile (et payant) d'appeler le LLM. Le plat ciblé, lui,
+    # reste possible : tout y est « à acheter ».
+    if ctx.mode != "target" and not any(lot.expiry_status != "expired" for lot in ctx.stock.values()):
+        raise AppError(422, "empty_inventory",
+                       "Aucun aliment utilisable : votre inventaire est vide ou tout y est périmé. "
+                       "Ajoutez des aliments, puis réessayez.")
     try:
         result = generate_recipe(llm, ctx)
     except GenerationUnavailableError as exc:
@@ -163,7 +171,7 @@ def _save(repo: RecipeRepository, body: RecipeCreate, result: GenerationResult, 
 
 @router.post("/generate", response_model=GenerateResponse, status_code=status.HTTP_201_CREATED)
 def generate(
-    body: GenerateRequest,
+    body: GenerateRequest | None = None,
     user: CurrentUser = Depends(get_current_user),
     inventory: InventoryRepository = Depends(get_inventory_repo),
     profiles: ProfileRepository = Depends(get_profile_repo),
@@ -179,6 +187,7 @@ def generate(
     `POST /shopping-list/from-recipe/{id}` pour les ingrédients facultatifs manquants.
     Chaque appel est consigné dans le journal (`GET /generations`).
     """
+    body = body or GenerateRequest()  # B8 : corps facultatif, comme /suggestion
     ctx = _context(inventory, profiles, user, mode="generate",
                    meal_type=body.meal_type, available_minutes=body.available_minutes)
     journal = _Journal(log, ctx, body.model_dump(mode="json", exclude_none=True), llm)

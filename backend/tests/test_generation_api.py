@@ -401,3 +401,39 @@ def test_journal_without_usage_in_fake_mode(api, llm, stock, log_repo):
     api.post(GENERATE, json={})
     (attempt,) = log_repo.runs[0]["attempts"]
     assert "input_tokens" not in attempt and "cost_usd" not in attempt
+
+
+# --- B6 et B8 (membre 2) ------------------------------------------------------------
+
+def test_generate_without_body(api, llm, stock):
+    """B8 : /generate accepte une requête sans corps, comme /suggestion."""
+    use(llm, recipe_json(stock))
+    assert api.post(GENERATE).status_code == 201
+
+
+def test_empty_inventory_is_refused_before_calling_the_llm(api, llm, log_repo):
+    """B6 : rien en stock -> 422 empty_inventory, sans appel au LLM ni entrée de journal."""
+    resp = api.post(GENERATE, json={})
+    assert resp.status_code == 422 and resp.json()["error"]["code"] == "empty_inventory"
+    assert llm["client"].calls == [] and log_repo.runs == []
+
+
+def test_only_expired_food_counts_as_empty(api, llm, inventory_repo, log_repo):
+    from datetime import date, timedelta
+
+    inventory_repo.create([{"name": "Lait", "category": "produits_laitiers", "quantity": 1000, "unit": "ml",
+                            "expiry_date": date.today() - timedelta(days=2), "expiry_is_estimated": False,
+                            "source": "manual"}])
+    resp = api.post(GENERATE, json={})
+    assert resp.status_code == 422 and resp.json()["error"]["code"] == "empty_inventory"
+    assert llm["client"].calls == []
+
+
+def test_target_still_works_with_empty_inventory(api, llm):
+    """Le plat ciblé reste possible sans stock : tout est à acheter."""
+    creme = {"item_id": None, "nom": "Crème", "quantite": 200, "unite": "ml", "statut": "manquant_obligatoire"}
+    use(llm, json.dumps({"titre": "Quiche", "type_repas": "souper", "temps_min": 30,
+                         "ingredients": [creme], "etapes": ["Cuire"], "justification": "Plat demandé"}))
+    resp = api.post(TARGET, json={"dish": "Quiche"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["complete"] is False

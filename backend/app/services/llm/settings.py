@@ -4,6 +4,9 @@ Variables lues dans l'environnement ou dans backend/.env :
     LLM_PROVIDER      = fake (défaut : réponses simulées, aucun appel réseau)
                       | real (Claude, via le SDK anthropic : voir real.py)
     LLM_MODEL         = modèle appelé quand LLM_PROVIDER=real (défaut : claude-haiku-5-5)
+    VISION_PROVIDER   = fake (défaut) | real : extraction des photos (/ai/extract), réglée à part
+                        pour que LLM_PROVIDER=real ne casse pas l'extraction tant que le client
+                        de vision réel n'est pas branché (membre 2, 7 décembre)
     ANTHROPIC_API_KEY = clé d'API Anthropic, uniquement dans backend/.env (ignoré par git),
                         jamais dans le code ni dans .env.example
 """
@@ -26,6 +29,7 @@ class LLMSettings(BaseSettings):
 
     llm_provider: LLMProvider = "fake"
     llm_model: str = Field(default=DEFAULT_MODEL, min_length=1)
+    vision_provider: LLMProvider = "fake"
     # SecretStr : la clé n'apparaît ni dans repr() ni dans les journaux
     anthropic_api_key: SecretStr | None = None
 

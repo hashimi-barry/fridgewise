@@ -16,7 +16,7 @@ Pour Issa (`tidia224`, membre 1), par le membre 4. Trois routes : `/recipes/gene
 |---|---|---|---|
 | Écran | Repas sur demande | Plat ciblé | Tableau de bord |
 | Méthode | `POST` | `POST` | `POST` |
-| Corps | **obligatoire** (`{}` au minimum) | obligatoire (`dish`) | facultatif |
+| Corps | facultatif (B8 réglé le 7 décembre) | obligatoire (`dish`) | facultatif |
 | Succès | `201` | `200` | `201` |
 | Enregistre une recette | toujours | seulement si `complete: true` | toujours |
 | Type de repas | choisi par l'utilisateur, ou absent | jamais envoyé | déduit de l'heure par le backend |
@@ -96,7 +96,7 @@ que le profil ne l'élargit donc pas.
 
 ## 3. `POST /api/v1/recipes/generate` — Repas sur demande
 
-**Requête** (tout est facultatif, mais **le corps est obligatoire** : envoyer `{}`, sinon `422`).
+**Requête** (tout est facultatif, le corps aussi depuis le 7 décembre ; `{}` reste accepté).
 
 ```json
 { "meal_type": "souper", "available_minutes": 30 }
@@ -281,7 +281,8 @@ Format : `{"error": {"code", "message", "details"}}`. Afficher `message`, décid
 | 401 | `token_expired` | Jeton expiré | null | Géré par `HttpApi` (rafraîchit puis rejoue ; sans risque, rien n'avait été exécuté) |
 | 401 | `unauthenticated` | Jeton absent ou invalide | null | Retour à la connexion |
 | 422 | `validation_error` | Corps invalide | **liste** `{field, message}` (messages en anglais) | Valider avant l'envoi ; message générique |
-| 422 | `generation_failed` | Aucune des 3 tentatives valide (aussi : inventaire vide) | **objet** `{errors, generation}` | Message, bouton « Réessayer » manuel, lien vers l'inventaire |
+| 422 | `generation_failed` | Aucune des 3 tentatives valide | **objet** `{errors, generation}` | Message, bouton « Réessayer » manuel, lien vers l'inventaire |
+| 422 | `empty_inventory` | `/generate`, `/suggestion` : aucun aliment non périmé ; le LLM n'est pas appelé | `null` | Message, lien vers l'inventaire |
 | 422 | `invalid_recipe` | Stock modifié pendant la génération | **liste** `{field, code, message}` | « Votre inventaire a changé », bouton « Réessayer » |
 | 502 | `llm_unavailable` | Le LLM ne répond pas | **objet** `{generation}` | Message, bouton « Réessayer » |
 | 500 / 503 | `internal_error`, `database_error`, `database_unavailable` | Panne du serveur ou de la base | null | Message générique |
@@ -434,6 +435,6 @@ numéros des autres sont conservés.
 
 | # | Écart | Conséquence pour l'interface |
 |---|---|---|
-| B6 | Inventaire vide : `generation_failed` (422), sans code particulier | Vérifier `GET /inventory` avant d'appeler (c'est ce que fait déjà Repas sur demande) |
-| B8 | `/generate` exige un corps, `/suggestion` non | Envoyer `{}` à `/generate` |
+| B6 | **Réglé le 7 décembre** : inventaire vide ou tout périmé → `422 empty_inventory`, sans appel au LLM (`/generate`, `/suggestion`) | Afficher le message et un lien vers l'inventaire |
+| B8 | **Réglé le 7 décembre** : `/generate` accepte une requête sans corps | Rien à faire (`{}` reste accepté) |
 | B9 | Plages horaires de `/suggestion` non validées par l'équipe | Utiliser le `meal_type` reçu |
