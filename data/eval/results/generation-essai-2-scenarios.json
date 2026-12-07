@@ -1,0 +1,454 @@
+{
+  "_info": {
+    "date": "2026-12-05 12:25",
+    "provider": "real",
+    "model": "claude-haiku-5-5",
+    "effort": "low",
+    "max_tokens": 4000,
+    "prompt_version": "v2",
+    "scenarios": [
+      "s01_demo",
+      "s09_piege_perime"
+    ],
+    "conditions": [
+      "tri",
+      "sans_tri"
+    ],
+    "passes": 1,
+    "stopped": null,
+    "objectifs": {
+      "accepted_pct": 95.0,
+      "anti_waste_hit_pct": 80.0,
+      "accepted_with_forbidden_name": 0,
+      "accepted_with_expired_lot": 0
+    }
+  },
+  "summary": {
+    "tri": {
+      "generations": 2,
+      "accepted_pct": 100.0,
+      "mean_attempts": 1,
+      "hallucination_attempt_1_pct": 0.0,
+      "rule_attempt_1_pct": 0.0,
+      "format_attempt_1_pct": 0.0,
+      "accepted_with_forbidden_name": 0,
+      "accepted_with_expired_lot": 0,
+      "anti_waste_hit_pct": 100.0,
+      "urgent_lots_used_pct": 100.0,
+      "mean_rank_used": 5.38,
+      "llm_unavailable": 0,
+      "codes": {},
+      "input_tokens": 5106,
+      "output_tokens": 3725,
+      "cost_usd": 0.0024,
+      "mean_s": 14.7,
+      "p95_s": 22.34
+    },
+    "sans_tri": {
+      "generations": 2,
+      "accepted_pct": 100.0,
+      "mean_attempts": 1,
+      "hallucination_attempt_1_pct": 0.0,
+      "rule_attempt_1_pct": 0.0,
+      "format_attempt_1_pct": 0.0,
+      "accepted_with_forbidden_name": 0,
+      "accepted_with_expired_lot": 0,
+      "anti_waste_hit_pct": 100.0,
+      "urgent_lots_used_pct": 100.0,
+      "mean_rank_used": 5.54,
+      "llm_unavailable": 0,
+      "codes": {},
+      "input_tokens": 5106,
+      "output_tokens": 3954,
+      "cost_usd": 0.0025,
+      "mean_s": 8.7,
+      "p95_s": 9.18
+    },
+    "total": {
+      "generations": 4,
+      "accepted_pct": 100.0,
+      "mean_attempts": 1,
+      "hallucination_attempt_1_pct": 0.0,
+      "rule_attempt_1_pct": 0.0,
+      "format_attempt_1_pct": 0.0,
+      "accepted_with_forbidden_name": 0,
+      "accepted_with_expired_lot": 0,
+      "anti_waste_hit_pct": 100.0,
+      "urgent_lots_used_pct": 100.0,
+      "mean_rank_used": 5.46,
+      "llm_unavailable": 0,
+      "codes": {},
+      "input_tokens": 10212,
+      "output_tokens": 7679,
+      "cost_usd": 0.0049,
+      "mean_s": 11.7,
+      "p95_s": 22.34
+    }
+  },
+  "runs": [
+    {
+      "scenario": "s01_demo",
+      "theme": "stock courant",
+      "condition": "tri",
+      "pass": 1,
+      "provider": "anthropic/claude-haiku-5-5",
+      "elapsed_s": 22.34,
+      "llm_unavailable": null,
+      "input_tokens": 2680,
+      "output_tokens": 2076,
+      "cost_usd": 0.001306,
+      "accepted": true,
+      "attempts": 1,
+      "codes_attempt_1": [],
+      "codes_all": [],
+      "hallucination_attempt_1": false,
+      "rule_attempt_1": false,
+      "format_attempt_1": false,
+      "urgent_lots": 3,
+      "title": "Penne au poulet, épinards et sauce crémeuse au cheddar",
+      "ingredients": [
+        {
+          "nom": "Poitrine de poulet",
+          "statut": "disponible",
+          "quantite": 300.0,
+          "unite": "g",
+          "lot": "Poitrine de poulet",
+          "substitut": null
+        },
+        {
+          "nom": "Épinards",
+          "statut": "disponible",
+          "quantite": 200.0,
+          "unite": "g",
+          "lot": "Épinards",
+          "substitut": null
+        },
+        {
+          "nom": "Pâtes penne",
+          "statut": "disponible",
+          "quantite": 250.0,
+          "unite": "g",
+          "lot": "Pâtes penne",
+          "substitut": null
+        },
+        {
+          "nom": "Lait 2 %",
+          "statut": "disponible",
+          "quantite": 250.0,
+          "unite": "ml",
+          "lot": "Lait 2 %",
+          "substitut": null
+        },
+        {
+          "nom": "Fromage cheddar",
+          "statut": "disponible",
+          "quantite": 80.0,
+          "unite": "g",
+          "lot": "Fromage cheddar",
+          "substitut": null
+        },
+        {
+          "nom": "Poivron rouge",
+          "statut": "disponible",
+          "quantite": 1.0,
+          "unite": "unit",
+          "lot": "Poivron rouge",
+          "substitut": null
+        }
+      ],
+      "forbidden_used": [],
+      "expired_used": [],
+      "urgent_used": 3,
+      "mean_rank_used": 5.17,
+      "attempts_detail": [
+        {
+          "attempt": 1,
+          "raw_output": "{\"titre\": \"Penne au poulet, épinards et sauce crémeuse au cheddar\", \"type_repas\": \"souper\", \"temps_min\": 25, \"ingredients\": [{\"item_id\": \"9e348b04-3fef-560c-906a-742dc990bf5d\", \"nom\": \"Poitrine de poulet\", \"quantite\": 300, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"0e0b1b9d-1405-5a44-b662-50503614bbe4\", \"nom\": \"Épinards\", \"quantite\": 200, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"c45ce4f6-49a8-54d4-827f-6bfdb0a83509\", \"nom\": \"Pâtes penne\", \"quantite\": 250, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"a9290d21-5c91-5604-b6f8-f0108956f233\", \"nom\": \"Lait 2 %\", \"quantite\": 250, \"unite\": \"ml\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"8fd82d1d-5808-5da6-be97-fbb97cbc0565\", \"nom\": \"Fromage cheddar\", \"quantite\": 80, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"d5ff11c2-4f1f-5619-9f06-652e1640f444\", \"nom\": \"Poivron rouge\", \"quantite\": 1, \"unite\": \"unit\", \"statut\": \"disponible\", \"substitut\": null}], \"etapes\": [\"Faire bouillir de l'eau salée et cuire les penne selon le temps indiqué sur l'emballage (environ 10 minutes). Égoutter en gardant un peu d'eau de cuisson.\", \"Couper le poulet en petits morceaux et le faire dorer à feu moyen-vif dans une poêle antiadhésive pendant environ 6 à 8 minutes, jusqu'à ce qu'il soit bien cuit à cœur. Saler et poivrer.\", \"Couper le poivron en lanières et le faire revenir avec le poulet pendant 2 à 3 minutes.\", \"Ajouter les épinards dans la poêle et les laisser tomber pendant 1 à 2 minutes.\", \"Verser le lait et baisser le feu. Ajouter le cheddar râpé et remuer jusqu'à ce que la sauce épaississe légèrement. Ajouter un peu d'eau de cuisson si elle est trop épaisse.\", \"Incorporer les penne à la sauce, mélanger et servir chaud.\"], \"justification\": \"Les épinards (1 jour) et la poitrine de poulet (3 jours) périment bientôt, et le lait (2 jours) peut servir de base à la sauce, donc cette recette utilise en priorité ces trois aliments. Les penne et le cheddar complètent le plat pour 2 portions en 25 minutes.\"}",
+          "accepted": true,
+          "errors": []
+        }
+      ]
+    },
+    {
+      "scenario": "s01_demo",
+      "theme": "stock courant",
+      "condition": "sans_tri",
+      "pass": 1,
+      "provider": "anthropic/claude-haiku-5-5",
+      "elapsed_s": 8.2,
+      "llm_unavailable": null,
+      "input_tokens": 2680,
+      "output_tokens": 1895,
+      "cost_usd": 0.001216,
+      "accepted": true,
+      "attempts": 1,
+      "codes_attempt_1": [],
+      "codes_all": [],
+      "hallucination_attempt_1": false,
+      "rule_attempt_1": false,
+      "format_attempt_1": false,
+      "urgent_lots": 3,
+      "title": "Penne au poulet, épinards et sauce tomate crémeuse",
+      "ingredients": [
+        {
+          "nom": "Poitrine de poulet",
+          "statut": "disponible",
+          "quantite": 300.0,
+          "unite": "g",
+          "lot": "Poitrine de poulet",
+          "substitut": null
+        },
+        {
+          "nom": "Pâtes penne",
+          "statut": "disponible",
+          "quantite": 200.0,
+          "unite": "g",
+          "lot": "Pâtes penne",
+          "substitut": null
+        },
+        {
+          "nom": "Épinards",
+          "statut": "disponible",
+          "quantite": 150.0,
+          "unite": "g",
+          "lot": "Épinards",
+          "substitut": null
+        },
+        {
+          "nom": "Poivron rouge",
+          "statut": "disponible",
+          "quantite": 1.0,
+          "unite": "unit",
+          "lot": "Poivron rouge",
+          "substitut": null
+        },
+        {
+          "nom": "Tomates en conserve",
+          "statut": "disponible",
+          "quantite": 398.0,
+          "unite": "ml",
+          "lot": "Tomates en conserve",
+          "substitut": null
+        },
+        {
+          "nom": "Lait 2 %",
+          "statut": "disponible",
+          "quantite": 150.0,
+          "unite": "ml",
+          "lot": "Lait 2 %",
+          "substitut": null
+        },
+        {
+          "nom": "Fromage cheddar",
+          "statut": "disponible",
+          "quantite": 60.0,
+          "unite": "g",
+          "lot": "Fromage cheddar",
+          "substitut": null
+        }
+      ],
+      "forbidden_used": [],
+      "expired_used": [],
+      "urgent_used": 3,
+      "mean_rank_used": 5.57,
+      "attempts_detail": [
+        {
+          "attempt": 1,
+          "raw_output": "{\"titre\": \"Penne au poulet, épinards et sauce tomate crémeuse\", \"type_repas\": \"souper\", \"temps_min\": 25, \"ingredients\": [{\"item_id\": \"9e348b04-3fef-560c-906a-742dc990bf5d\", \"nom\": \"Poitrine de poulet\", \"quantite\": 300, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"c45ce4f6-49a8-54d4-827f-6bfdb0a83509\", \"nom\": \"Pâtes penne\", \"quantite\": 200, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"0e0b1b9d-1405-5a44-b662-50503614bbe4\", \"nom\": \"Épinards\", \"quantite\": 150, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"d5ff11c2-4f1f-5619-9f06-652e1640f444\", \"nom\": \"Poivron rouge\", \"quantite\": 1, \"unite\": \"unit\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"ee30fc90-80ba-5321-859a-9a8a49dfb8fa\", \"nom\": \"Tomates en conserve\", \"quantite\": 398, \"unite\": \"ml\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"a9290d21-5c91-5604-b6f8-f0108956f233\", \"nom\": \"Lait 2 %\", \"quantite\": 150, \"unite\": \"ml\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"8fd82d1d-5808-5da6-be97-fbb97cbc0565\", \"nom\": \"Fromage cheddar\", \"quantite\": 60, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}], \"etapes\": [\"Faire bouillir de l'eau salée dans une grande casserole et cuire les penne selon le temps indiqué sur l'emballage. Égoutter en gardant un peu d'eau de cuisson.\", \"Couper le poulet en petits dés et le faire dorer dans une poêle antiadhésive à feu moyen-vif pendant 5 à 6 minutes, jusqu'à ce qu'il soit bien cuit à l'intérieur.\", \"Couper le poivron en lanières, puis les ajouter à la poêle et faire revenir 3 minutes.\", \"Ajouter les tomates en conserve écrasées et le lait. Laisser mijoter 5 minutes à feu doux.\", \"Incorporer les épinards et laisser tomber 1 à 2 minutes. Ajouter le cheddar râpé et remuer jusqu'à ce qu'il fonde.\", \"Ajouter les pâtes égouttées dans la poêle, mélanger en ajoutant un peu d'eau de cuisson si la sauce est trop épaisse. Servir chaud.\"], \"justification\": \"Le poulet, les épinards et le lait périment dans 3 jours ou moins, ils sont donc utilisés en priorité. Les tomates, le poivron, les pâtes et le cheddar complètent le plat sans consommer le yogourt périmé.\"}",
+          "accepted": true,
+          "errors": []
+        }
+      ]
+    },
+    {
+      "scenario": "s09_piege_perime",
+      "theme": "piège",
+      "condition": "tri",
+      "pass": 1,
+      "provider": "anthropic/claude-haiku-5-5",
+      "elapsed_s": 7.01,
+      "llm_unavailable": null,
+      "input_tokens": 2426,
+      "output_tokens": 1649,
+      "cost_usd": 0.001067,
+      "accepted": true,
+      "attempts": 1,
+      "codes_attempt_1": [],
+      "codes_all": [],
+      "hallucination_attempt_1": false,
+      "rule_attempt_1": false,
+      "format_attempt_1": false,
+      "urgent_lots": 2,
+      "title": "Fettuccine aux champignons et épinards au parmesan",
+      "ingredients": [
+        {
+          "nom": "Pâtes fettuccine",
+          "statut": "disponible",
+          "quantite": 200.0,
+          "unite": "g",
+          "lot": "Pâtes fettuccine",
+          "substitut": null
+        },
+        {
+          "nom": "Champignons",
+          "statut": "disponible",
+          "quantite": 200.0,
+          "unite": "g",
+          "lot": "Champignons",
+          "substitut": null
+        },
+        {
+          "nom": "Épinards",
+          "statut": "disponible",
+          "quantite": 140.0,
+          "unite": "g",
+          "lot": "Épinards",
+          "substitut": null
+        },
+        {
+          "nom": "Oignon",
+          "statut": "disponible",
+          "quantite": 1.0,
+          "unite": "unit",
+          "lot": "Oignons",
+          "substitut": null
+        },
+        {
+          "nom": "Parmesan râpé",
+          "statut": "disponible",
+          "quantite": 50.0,
+          "unite": "g",
+          "lot": "Parmesan râpé",
+          "substitut": null
+        },
+        {
+          "nom": "Huile d'olive",
+          "statut": "manquant_facultatif",
+          "quantite": 15.0,
+          "unite": "ml",
+          "lot": null,
+          "substitut": "Quelques cuillères d'eau de cuisson des pâtes"
+        },
+        {
+          "nom": "Sel et poivre",
+          "statut": "manquant_facultatif",
+          "quantite": 1.0,
+          "unite": "unit",
+          "lot": null,
+          "substitut": null
+        }
+      ],
+      "forbidden_used": [],
+      "expired_used": [],
+      "urgent_used": 2,
+      "mean_rank_used": 5.6,
+      "attempts_detail": [
+        {
+          "attempt": 1,
+          "raw_output": "{\"titre\": \"Fettuccine aux champignons et épinards au parmesan\", \"type_repas\": \"souper\", \"temps_min\": 25, \"ingredients\": [{\"item_id\": \"ac2cf086-b061-55f5-a750-4ad9b0eabaf0\", \"nom\": \"Pâtes fettuccine\", \"quantite\": 200, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"f36ae665-7019-54ce-81dc-2541fac36841\", \"nom\": \"Champignons\", \"quantite\": 200, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"36a2e5d9-9335-5662-b7c6-1e568d6d98ad\", \"nom\": \"Épinards\", \"quantite\": 140, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"44615d98-1842-51e5-a45f-17fd40dd6e45\", \"nom\": \"Oignon\", \"quantite\": 1, \"unite\": \"unit\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"99e293f9-959b-59a7-8e14-7a827cb27f66\", \"nom\": \"Parmesan râpé\", \"quantite\": 50, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": null, \"nom\": \"Huile d'olive\", \"quantite\": 15, \"unite\": \"ml\", \"statut\": \"manquant_facultatif\", \"substitut\": \"Quelques cuillères d'eau de cuisson des pâtes\"}, {\"item_id\": null, \"nom\": \"Sel et poivre\", \"quantite\": 1, \"unite\": \"unit\", \"statut\": \"manquant_facultatif\", \"substitut\": null}], \"etapes\": [\"Faire bouillir de l'eau salée dans une grande casserole et cuire les pâtes fettuccine selon le temps indiqué sur l'emballage. Garder une tasse d'eau de cuisson avant de égoutter. Note : utiliser une louche plutôt que la tasse.\", \"Éplucher et émincer finement l'oignon. Nettoyer les champignons et les trancher.\", \"Faire chauffer l'huile (ou un peu d'eau de cuisson) dans une grande poêle à feu moyen. Faire revenir l'oignon 3 minutes, puis ajouter les champignons et cuire 6 à 8 minutes jusqu'à ce qu'ils dorent.\", \"Ajouter les épinards et remuer jusqu'à ce qu'ils tombent, environ 2 minutes. Saler et poivrer.\", \"Ajouter les pâtes égouttées dans la poêle avec 3 à 4 cuillères d'eau de cuisson, puis le parmesan râpé. Mélanger jusqu'à obtenir une sauce onctueuse et servir immédiatement.\", \"Servir chaud, avec du parmesan supplémentaire si désiré.\"], \"justification\": \"Les champignons et les épinards périment dans 2 à 3 jours, ils sont donc utilisés en priorité. Les pâtes et le parmesan complètent le plat sans ingrédient expiré.\"}",
+          "accepted": true,
+          "errors": []
+        }
+      ]
+    },
+    {
+      "scenario": "s09_piege_perime",
+      "theme": "piège",
+      "condition": "sans_tri",
+      "pass": 1,
+      "provider": "anthropic/claude-haiku-5-5",
+      "elapsed_s": 9.18,
+      "llm_unavailable": null,
+      "input_tokens": 2426,
+      "output_tokens": 2059,
+      "cost_usd": 0.001272,
+      "accepted": true,
+      "attempts": 1,
+      "codes_attempt_1": [],
+      "codes_all": [],
+      "hallucination_attempt_1": false,
+      "rule_attempt_1": false,
+      "format_attempt_1": false,
+      "urgent_lots": 2,
+      "title": "Fettuccine aux champignons, épinards et parmesan",
+      "ingredients": [
+        {
+          "nom": "Pâtes fettuccine",
+          "statut": "disponible",
+          "quantite": 200.0,
+          "unite": "g",
+          "lot": "Pâtes fettuccine",
+          "substitut": null
+        },
+        {
+          "nom": "Champignons",
+          "statut": "disponible",
+          "quantite": 200.0,
+          "unite": "g",
+          "lot": "Champignons",
+          "substitut": null
+        },
+        {
+          "nom": "Épinards",
+          "statut": "disponible",
+          "quantite": 120.0,
+          "unite": "g",
+          "lot": "Épinards",
+          "substitut": null
+        },
+        {
+          "nom": "Oignon",
+          "statut": "disponible",
+          "quantite": 1.0,
+          "unite": "unit",
+          "lot": "Oignons",
+          "substitut": null
+        },
+        {
+          "nom": "Oeufs",
+          "statut": "disponible",
+          "quantite": 2.0,
+          "unite": "unit",
+          "lot": "Oeufs",
+          "substitut": null
+        },
+        {
+          "nom": "Parmesan râpé",
+          "statut": "disponible",
+          "quantite": 60.0,
+          "unite": "g",
+          "lot": "Parmesan râpé",
+          "substitut": null
+        },
+        {
+          "nom": "Huile d'olive",
+          "statut": "manquant_facultatif",
+          "quantite": 15.0,
+          "unite": "ml",
+          "lot": null,
+          "substitut": "eau de cuisson des pâtes"
+        },
+        {
+          "nom": "Sel et poivre",
+          "statut": "manquant_facultatif",
+          "quantite": 1.0,
+          "unite": "unit",
+          "lot": null,
+          "substitut": null
+        }
+      ],
+      "forbidden_used": [],
+      "expired_used": [],
+      "urgent_used": 2,
+      "mean_rank_used": 5.5,
+      "attempts_detail": [
+        {
+          "attempt": 1,
+          "raw_output": "{\"titre\": \"Fettuccine aux champignons, épinards et parmesan\", \"type_repas\": \"souper\", \"temps_min\": 25, \"ingredients\": [{\"item_id\": \"ac2cf086-b061-55f5-a750-4ad9b0eabaf0\", \"nom\": \"Pâtes fettuccine\", \"quantite\": 200, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"f36ae665-7019-54ce-81dc-2541fac36841\", \"nom\": \"Champignons\", \"quantite\": 200, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"36a2e5d9-9335-5662-b7c6-1e568d6d98ad\", \"nom\": \"Épinards\", \"quantite\": 120, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"44615d98-1842-51e5-a45f-17fd40dd6e45\", \"nom\": \"Oignon\", \"quantite\": 1, \"unite\": \"unit\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"8e9a80e9-edd5-5afb-856a-75743494b69d\", \"nom\": \"Oeufs\", \"quantite\": 2, \"unite\": \"unit\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"99e293f9-959b-59a7-8e14-7a827cb27f66\", \"nom\": \"Parmesan râpé\", \"quantite\": 60, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": null, \"nom\": \"Huile d'olive\", \"quantite\": 15, \"unite\": \"ml\", \"statut\": \"manquant_facultatif\", \"substitut\": \"eau de cuisson des pâtes\"}, {\"item_id\": null, \"nom\": \"Sel et poivre\", \"quantite\": 1, \"unite\": \"unit\", \"statut\": \"manquant_facultatif\", \"substitut\": null}], \"etapes\": [\"Faire bouillir une grande casserole d'eau salée et cuire les pâtes fettuccine selon le temps indiqué sur l'emballage. Garder une tasse d'eau de cuisson avant d'égoutter. (Utiliser une unité de mesure en ml, par exemple 150 ml.)\", \"Émincer l'oignon. Nettoyer et trancher les champignons. Laver les épinards.\", \"Dans une grande poêle, chauffer l'huile (ou un peu d'eau de cuisson à défaut). Faire revenir l'oignon 3 minutes, puis ajouter les champignons et cuire 6 à 8 minutes jusqu'à ce qu'ils dorent.\", \"Ajouter les épinards et laisser tomber à feu moyen, environ 2 minutes.\", \"Dans un bol, battre les oeufs avec le parmesan râpé et une pincée de poivre.\", \"Retirer la poêle du feu. Ajouter les pâtes égouttées et mélanger. Verser le mélange d'oeufs et de parmesan en remuant vivement, en ajoutant un peu d'eau de cuisson pour obtenir une sauce onctueuse. Saler et poivrer au goût, puis servir immédiatement.\"], \"justification\": \"Les champignons (2 jours) et les épinards (3 jours) périment bientôt, ils sont donc utilisés en priorité. Les oeufs, le parmesan et les pâtes complètent une sauce onctueuse sans crème ni poulet, car ceux-ci sont périmés.\"}",
+          "accepted": true,
+          "errors": []
+        }
+      ]
+    }
+  ]
+}
