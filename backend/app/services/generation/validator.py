@@ -2,7 +2,7 @@
 
 Le LLM propose, le logiciel vérifie et décide. Aucune règle n'est laissée au LLM :
 
-  (a) chaque ingrédient « disponible » a un item_id du stock de l'utilisateur
+  (a) chaque ingrédient « disponible » a un item_id du stock de l'utilisateur, d'un lot non périmé
   (b) après conversion, quantité demandée <= stock du lot (cumulée si le lot sert deux fois)
       -> (a) et (b) : check_stock() du membre 2 (app/services/recipes.py), réutilisée
   (c) unités : converties par normalize_quantity() ; unité inconnue refusée ;
@@ -181,6 +181,12 @@ def _check_ingredient(index: int, ing: Any, ctx: GenerationContext, errors: list
             except ValueError:
                 errors.append(_problem(f"{f}.item_id", "item_not_found",
                                        f"« {ing.nom} » : item_id « {ing.item_id} » absent de l'inventaire fourni"))
+        # Lot périmé : interdit par le prompt, refusé ici (le LLM ne décide pas)
+        lot = ctx.stock.get(item_id) if item_id else None
+        if lot is not None and lot.expiry_status == "expired":
+            errors.append(_problem(f"{f}.item_id", "expired_item",
+                                   f"« {ing.nom} » : le lot « {lot.name} » (item_id {lot.id}) est périmé ; "
+                                   "ne pas l'utiliser"))
     elif ing.item_id is not None:
         errors.append(_problem(f"{f}.item_id", "unexpected_item_id",
                                f"« {ing.nom} » est « {ing.statut.value} » : item_id doit être null "

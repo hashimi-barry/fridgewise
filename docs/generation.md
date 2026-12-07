@@ -80,6 +80,7 @@ avec `field` exprimé dans le JSON du LLM (ex. `ingredients.2.quantite`) pour qu
 |---|---|---|
 | `empty_output`, `invalid_json`, `output_too_long`, `invalid_format` | forme de la réponse | `parsing.py` |
 | `item_not_found` | (a) `item_id` absent de l'inventaire (inventé, ou pas un UUID) | `check_stock` (membre 2) + membre 4 |
+| `expired_item` | (a) lot **périmé** (`expiry_status = expired`) utilisé comme `disponible` ; avant le 5 décembre, seul le prompt l'interdisait. Le déclarer manquant reste permis | membre 4 |
 | `missing_item_id`, `unexpected_item_id` | `disponible` sans `item_id`, ou manquant avec `item_id` | membre 4 |
 | `insufficient_stock` | (b) quantité convertie > stock du lot (cumulée si le lot sert deux fois) | `check_stock` (membre 2) |
 | `unknown_unit`, `invalid_quantity`, `unit_mismatch` | (c) unité inconnue, quantité ≤ 0 ou illisible, unité ≠ celle du lot | `normalize_quantity` + `check_stock` |
