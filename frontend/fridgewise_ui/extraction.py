@@ -8,9 +8,9 @@ ligne corrigée est revalidée avant l'envoi à ``POST /inventory/batch``.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from pydantic import ValidationError
@@ -63,21 +63,65 @@ def review_note(item: ExtractedItem) -> str:
     return "⚠ " + " · ".join(reasons) if reasons else "✓"
 
 
-def to_rows(result: ExtractionResult) -> list[dict[str, Any]]:
-    """Lignes du tableau de confirmation, les produits à vérifier en premier."""
-    rows = [
-        {
-            "a_verifier": review_note(item),
-            "name": item.name,
-            "quantity": item.quantity,
-            "unit": item.unit if item.unit in ALLOWED_UNITS else None,
-            "category": item.category,
-            "expiry_date": item.expiry_date,
-            "estimated": item.expiry_is_estimated,
-        }
-        for item in result.items
-    ]
+def proposed_date(
+    category: str | None, shelf_life: Mapping[str, int | None], today: date
+) -> date | None:
+    """Date proposée (PR #20) : aujourd'hui + durée de la catégorie ; None si trop variable."""
+    days = shelf_life.get(category or "")
+    return None if days is None else today + timedelta(days=days)
+
+
+def to_rows(
+    result: ExtractionResult,
+    shelf_life: Mapping[str, int | None] | None = None,
+    today: date | None = None,
+) -> list[dict[str, Any]]:
+    """Lignes du tableau de confirmation, les produits à vérifier en premier.
+
+    Un produit sans date imprimée reçoit une date proposée selon sa catégorie,
+    marquée estimée (``prefilled``) : l'utilisateur la garde, la corrige ou l'efface.
+    """
+    rows = []
+    for item in result.items:
+        expiry, estimated, prefilled = item.expiry_date, item.expiry_is_estimated, False
+        if expiry is None and shelf_life and today:
+            expiry = proposed_date(item.category, shelf_life, today)
+            estimated = prefilled = expiry is not None
+        rows.append(
+            {
+                "a_verifier": review_note(item),
+                "name": item.name,
+                "quantity": item.quantity,
+                "unit": item.unit if item.unit in ALLOWED_UNITS else None,
+                "category": item.category,
+                "expiry_date": expiry,
+                "estimated": estimated,
+                "prefilled": prefilled,
+            }
+        )
     return sorted(rows, key=lambda row: row["a_verifier"] == "✓")
+
+
+def keep_user_dates(
+    original: list[dict[str, Any]], edited: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Une date proposée que l'utilisateur a modifiée devient une date saisie (non estimée).
+
+    ``edited`` garde l'ordre de ``original`` pour les lignes existantes ; les lignes
+    ajoutées dans le tableau suivent et restent telles quelles.
+    """
+    result = []
+    for number, row in enumerate(edited):
+        row = dict(row)
+        before = original[number] if number < len(original) else None
+        if (
+            before
+            and before.get("prefilled")
+            and _as_date(row.get("expiry_date")) != _as_date(before["expiry_date"])
+        ):
+            row["estimated"] = False
+        result.append(row)
+    return result
 
 
 def count_to_review(rows: Iterable[dict[str, Any]]) -> int:

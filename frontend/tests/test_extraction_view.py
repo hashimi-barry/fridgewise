@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -87,6 +88,15 @@ def test_suppression_d_une_ligne_douteuse(at):
     at.run()
     _button(at, "Enregistrer").click().run()
     assert any("2 produit(s) ajouté(s)" in plain(s.value) for s in at.success)
+
+
+def test_date_proposee_pour_un_produit_sans_date(at):
+    _analyse(at)
+    frame = at.data_editor(key="fw-confirm-editor").value
+    bananas = frame[frame["name"] == "Bananes"].iloc[0]
+    assert bananas["expiry_date"].date() == date.today() + timedelta(days=5)  # fruits
+    assert bool(bananas["estimated"])
+    assert any("une date est proposée" in plain(c.value) for c in at.caption)
 
 
 def test_recommencer_vide_l_analyse(at):

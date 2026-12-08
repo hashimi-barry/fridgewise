@@ -7,6 +7,8 @@ revalidées avant l'envoi (le champ ``confidence`` n'est jamais transmis).
 
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 import streamlit as st
 
@@ -18,6 +20,7 @@ from fridgewise_ui.extraction import (
     ALLOWED_UNITS,
     COLUMNS,
     count_to_review,
+    keep_user_dates,
     rows_to_creates,
     to_rows,
 )
@@ -43,7 +46,15 @@ def _restart() -> None:
     st.session_state[state.PENDING_EXTRACTION] = None
 
 
-rows = to_rows(result)
+try:
+    options = reference.categories()
+except ApiError as error:
+    handle_api_error(error)
+    st.stop()
+labels = {c.value: c.label for c in options}
+shelf_life = {c.value: c.shelf_life_days for c in options}
+
+rows = to_rows(result, shelf_life, date.today())
 to_review = count_to_review(rows)
 if to_review:
     st.warning(
@@ -53,11 +64,11 @@ if to_review:
 for warning in result.warnings:
     st.caption(f":material/info: {escape_md(warning)}")
 
-try:
-    labels = {c.value: c.label for c in reference.categories()}
-except ApiError as error:
-    handle_api_error(error)
-    st.stop()
+if any(row["prefilled"] for row in rows):
+    st.caption(
+        ":material/event: Sans date imprimée, une date est proposée selon la catégorie "
+        "(« Estimée » cochée). Gardez-la, corrigez-la ou effacez-la."
+    )
 
 frame = pd.DataFrame(rows, columns=list(COLUMNS))
 frame["quantity"] = pd.to_numeric(frame["quantity"], errors="coerce")  # vide plutôt que « None »
@@ -97,7 +108,9 @@ edited = st.data_editor(
             "Péremption", format="YYYY-MM-DD", width="small"
         ),
         "estimated": st.column_config.CheckboxColumn(
-            "Estimée", help="Décochez si la date vient de l'emballage", width="small"
+            "Estimée",
+            help="Cochée : date proposée selon la catégorie. Modifier la date la décoche.",
+            width="small",
         ),
     },
 )
@@ -115,7 +128,7 @@ actions.button(
 
 if save:
     records = edited.astype(object).where(pd.notna(edited), None).to_dict("records")
-    creates, errors = rows_to_creates(records)
+    creates, errors = rows_to_creates(keep_user_dates(rows, records))
     if errors:
         for message in errors:
             st.error(message, icon=":material/error:")
