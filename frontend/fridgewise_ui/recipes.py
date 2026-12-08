@@ -15,7 +15,6 @@ from fridgewise_ui.contracts import (
     ShoppingNeed,
     TargetLine,
     TargetRequest,
-    TargetResponse,
 )
 from fridgewise_ui.contracts.common import UNITS
 from fridgewise_ui.design.tokens import format_quantity
@@ -201,14 +200,6 @@ def describe_line(line: TargetLine) -> str:
 def describe_need(need: ShoppingNeed) -> str:
     amount = _amount(need.quantity, need.unit)
     return f"{need.name} — {amount}" if amount else need.name
-
-
-def default_needs(result: TargetResponse) -> list[int]:
-    """Articles cochés d'office : les manquants obligatoires (décision d'équipe)."""
-    required = {line.name.strip().lower() for line in result.classification.missing_required}
-    return [
-        n for n, need in enumerate(result.shopping_list) if need.name.strip().lower() in required
-    ]
 
 
 def needs_to_items(needs: Iterable[ShoppingNeed]) -> list[ShoppingItemCreate]:

@@ -10,7 +10,6 @@ from fridgewise_ui.recipes import (
     build_generate,
     build_target,
     consumption_preview,
-    default_needs,
     describe_line,
     generation_hint,
     has_shortage,
@@ -113,10 +112,6 @@ TARGET = TargetResponse.model_validate(
         "generation": {"provider": "fake", "prompt_version": "v2", "attempts": []},
     }
 )  # fmt: skip
-
-
-def test_seuls_les_obligatoires_sont_presélectionnes():
-    assert default_needs(TARGET) == [0]
 
 
 def test_lignes_et_articles_de_liste():

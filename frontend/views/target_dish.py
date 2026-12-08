@@ -22,7 +22,6 @@ from fridgewise_ui.components import (
     generation_note,
     handle_api_error,
     page_header,
-    show_api_error,
     show_generation_error,
 )
 from fridgewise_ui.contracts import TargetResponse
@@ -31,7 +30,6 @@ from fridgewise_ui.recipes import (
     NO_LIMIT,
     TIME_CHOICES,
     build_target,
-    default_needs,
     describe_line,
     describe_need,
     needs_to_items,
@@ -163,49 +161,46 @@ actions.button("Nouvelle recherche", icon=":material/refresh:", type="tertiary",
 
 # --- Liste d'épicerie ------------------------------------------------------------------
 
-if result.shopping_list:
+# ``shopping_list`` ne contient que les obligatoires manquants : vide si ``complete``.
+if result.shopping_list and not saved["added"]:
     with st.container(border=True, key="fw-card-target-shopping"):
-        st.markdown("**:material/shopping_cart: Liste d'épicerie**")
-        if saved["added"]:
-            st.success("Ajouté à votre liste d'épicerie.", icon=":material/check:")
-            st.page_link("views/shopping_list.py", label="Voir la liste",
-                         icon=":material/arrow_forward:")  # fmt: skip
-        elif result.complete and result.recipe is not None:
-            st.caption("Les extras facultatifs peuvent être ajoutés à votre liste.")
-            if st.button("Ajouter les facultatifs à la liste", icon=":material/add_shopping_cart:",
-                         key="fw-target-add"):  # fmt: skip
-                try:
-                    get_api().add_missing_from_recipe(result.recipe.id)
-                except ApiError as error:
-                    if error.code != "already_added":
-                        show_api_error(error)
-                        st.stop()
-                saved["added"] = True
-                st.rerun()
-        else:
-            options = list(range(len(result.shopping_list)))
-            chosen = st.pills(
-                "Articles à ajouter (les obligatoires sont présélectionnés)",
-                options,
-                selection_mode="multi",
-                default=default_needs(result),
-                format_func=lambda n: describe_need(result.shopping_list[n]),
-                key=f"fw-target-needs-{saved['nonce']}",
+        st.markdown("**:material/shopping_cart: Ajouter les manquants à la liste**")
+        if saved.get("error"):
+            st.error(
+                f"{escape_md(saved['error'])} Les articles déjà ajoutés ne seront pas renvoyés.",
+                icon=":material/error:",
             )
-            if st.button(f"Ajouter {len(chosen)} article(s) à la liste", type="primary",
-                         icon=":material/add_shopping_cart:", disabled=not chosen,
-                         key="fw-target-add"):  # fmt: skip
-                api = get_api()
-                items = needs_to_items(result.shopping_list[n] for n in sorted(chosen))
-                for done, item in enumerate(items):
-                    try:
-                        api.add_shopping(item)
-                    except ApiError as error:
-                        if done:  # les premiers sont déjà sur la liste : ne pas les rajouter
-                            saved["added"] = True
+        done: set[int] = saved.setdefault("done", set())
+        remaining = [n for n in range(len(result.shopping_list)) if n not in done]
+        chosen = st.pills(
+            "Décochez ce que vous avez déjà",
+            remaining,
+            selection_mode="multi",
+            default=remaining,
+            format_func=lambda n: describe_need(result.shopping_list[n]),
+            key=f"fw-target-needs-{saved['nonce']}-{len(done)}",
+        )
+        if st.button(f"Ajouter {len(chosen)} article(s) à la liste", type="primary",
+                     icon=":material/add_shopping_cart:", disabled=not chosen,
+                     key="fw-target-add"):  # fmt: skip
+            api = get_api()
+            for n in sorted(chosen):
+                try:
+                    api.add_shopping(needs_to_items([result.shopping_list[n]])[0])
+                except ApiError as error:
+                    if error.requires_login:
                         handle_api_error(error)
-                        st.stop()
-                saved["added"] = True
-                st.rerun()
+                    # les lignes déjà envoyées ne seront pas renvoyées (sinon quantités doublées)
+                    saved["error"] = error.message
+                    st.rerun()
+                done.add(n)
+            saved["added"] = True
+            saved.pop("error", None)
+            st.rerun()
+elif saved["added"]:
+    with st.container(border=True, key="fw-card-target-shopping"):
+        st.success("Ajouté à votre liste d'épicerie.", icon=":material/check:")
+        st.page_link("views/shopping_list.py", label="Voir la liste",
+                     icon=":material/arrow_forward:")  # fmt: skip
 
 generation_note(result.generation)
