@@ -23,8 +23,8 @@ class MealMoment:
 # (heure de début incluse, heure de fin exclue, moment)
 _SCHEDULE: tuple[tuple[int, int, MealMoment], ...] = (
     (5, 11, MealMoment("dejeuner", "déjeuner", "Bonjour")),
-    (11, 14, MealMoment("diner", "dîner", "Bonjour")),
-    (14, 17, MealMoment("collation", "collation", "Bon après-midi")),
+    (11, 15, MealMoment("diner", "dîner", "Bonjour")),
+    (15, 17, MealMoment("collation", "collation", "Bon après-midi")),
     (17, 21, MealMoment("souper", "souper", "Bonsoir")),
 )
 _LATE = MealMoment("collation", "collation", "Bonsoir")
