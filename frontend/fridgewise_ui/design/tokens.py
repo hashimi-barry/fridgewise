@@ -55,6 +55,40 @@ def expiry_detail(days_until_expiry: int | None, estimated: bool) -> str:
     return f"{text} · estimée" if estimated and days_until_expiry is not None else text
 
 
+# --- Anneau de fraîcheur des cartes d'aliments ---------------------------------
+
+FreshnessTone = Literal["expired", "soon", "ok", "unknown"]
+
+
+@dataclass(frozen=True, slots=True)
+class Freshness:
+    """Anneau d'urgence : plus il est plein, plus il faut consommer vite.
+
+    Complète le badge texte et l'icône (jamais la couleur seule, WCAG 1.4.1).
+    """
+
+    percent: int
+    label: str
+    tone: FreshnessTone
+
+
+_URGENCY_BY_DAY = {0: 95, 1: 85, 2: 65, 3: 45}
+
+
+def freshness(status: str | None, days_until_expiry: int | None) -> Freshness:
+    """« Périmé » plein et rouge, « 1 j » presque plein, « 12 j » presque vide."""
+    if status == "expired" or (days_until_expiry is not None and days_until_expiry < 0):
+        return Freshness(100, "Périmé", "expired")
+    if days_until_expiry is None:
+        return Freshness(0, "?", "unknown")
+    tone: FreshnessTone = "ok" if status == "ok" else "soon"
+    percent = _URGENCY_BY_DAY.get(days_until_expiry, max(8, 45 - (days_until_expiry - 3) * 6))
+    label = "Auj." if days_until_expiry == 0 else f"{min(days_until_expiry, 99)} j"
+    if days_until_expiry > 99:
+        label = "99+ j"
+    return Freshness(percent, label, tone)
+
+
 LOCATIONS: dict[str, tuple[str, str]] = {
     # valeur API : (libellé, icône)
     "fridge": ("Frigo", ":material/kitchen:"),

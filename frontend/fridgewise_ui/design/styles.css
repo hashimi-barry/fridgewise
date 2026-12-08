@@ -1,109 +1,238 @@
 /*
- * FridgeWise — compléments visuels au thème natif.
- * Ne cible que les classes générées par les clés de widgets (.st-key-fw-*),
- * stables entre versions, et le variable CSS de couleur primaire du thème.
- * Toute animation est désactivée si l'utilisateur préfère moins de mouvement.
+ * FridgeWise — « Nuit gourmande » : compléments visuels au thème natif sombre.
+ *
+ * Cibles : les classes générées par les clés de widgets (.st-key-fw-*) et nos
+ * propres classes .fw-* (balisage statique de components.py). Quelques
+ * attributs publics de Streamlit (kind="primary", data-testid documentés)
+ * servent seulement à écrire en sombre les libellés posés sur le citron, que
+ * Streamlit écrirait en blanc (illisible). Tout est désactivé si l'utilisateur
+ * préfère moins de mouvement.
+ *
+ * Palette : nuit #13111C, carte #1D1A2B, citron #B8F25B, violet #A99BFF,
+ * pêche #FF9E7A, abricot #FFC58F, texte #F4F1FF, texte doux #ABA5C4.
  */
 
-/* --- Animations de base ------------------------------------------------- */
+/* --- Propriétés animables (compteurs, anneaux, aurore) -------------------
+ * Chevrons écrits en échappement CSS (\3C, \3E) : un chevron brut ferait rejeter
+ * toute la feuille par l'assainisseur HTML de st.html. */
+@property --fw-n { syntax: "\3C integer\3E"; inherits: false; initial-value: 0; }
+@property --fw-p { syntax: "\3C number\3E"; inherits: false; initial-value: 0; }
+@property --fw-a { syntax: "\3C angle\3E"; inherits: false; initial-value: 0deg; }
+
 @keyframes fw-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(16px); filter: blur(6px); }
+  to   { opacity: 1; transform: none; filter: none; }
 }
-
-@keyframes fw-fade {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+@keyframes fw-fade  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fw-count { to { --fw-n: var(--to); } }
+@keyframes fw-ring  { to { --fw-p: var(--to); } }
+@keyframes fw-spin  { to { --fw-a: 360deg; } }
+@keyframes fw-breathe {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50%      { opacity: 0.85; transform: scale(1.08); }
 }
-
+@keyframes fw-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50%      { transform: translateY(-8px) rotate(2deg); }
+}
 @keyframes fw-shimmer {
   from { background-position: -200% 0; }
   to   { background-position: 200% 0; }
 }
-
-@keyframes fw-float {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-6px); }
+@keyframes fw-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(255, 123, 107, 0.5); }
+  70%  { box-shadow: 0 0 0 10px rgba(255, 123, 107, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 123, 107, 0); }
 }
 
-/* --- En-tête d'écran ---------------------------------------------------- */
-.st-key-fw-header {
-  animation: fw-fade 420ms ease-out both;
+/* --- Fond : halo violet en haut à droite --------------------------------- */
+.stApp {
+  background:
+    radial-gradient(1100px 560px at 85% -12%, rgba(122, 92, 255, 0.28), transparent 62%),
+    radial-gradient(800px 480px at -10% 110%, rgba(184, 242, 91, 0.07), transparent 60%),
+    #13111C;
+  background-attachment: fixed;
 }
 
-/* --- Bandeau d'accueil (connexion) -------------------------------------- */
+/* --- Libellés sombres sur le citron (contraste 14:1) --------------------- */
+/* Bouton désactivé : Streamlit le dessine sans fond citron, on garde son gris. */
+button[kind="primary"]:not(:disabled),
+button[kind="primaryFormSubmit"]:not(:disabled),
+button[kind="primary"]:not(:disabled) *,
+button[kind="primaryFormSubmit"]:not(:disabled) * {
+  color: #13111C !important;
+  font-weight: 700;
+}
+button[kind="primary"],
+button[kind="primaryFormSubmit"] {
+  transition: transform 160ms ease, box-shadow 220ms ease, filter 220ms ease;
+}
+button[kind="primary"]:hover:not(:disabled),
+button[kind="primaryFormSubmit"]:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 24px rgba(184, 242, 91, 0.45);
+  filter: brightness(1.05);
+}
+[data-baseweb="tag"], [data-baseweb="tag"] * { color: #13111C !important; }
+[data-testid="stCheckbox"] svg polyline { stroke: #13111C !important; }
+
+/* --- Barre latérale : page active en citron ------------------------------ */
+[data-testid="stSidebarNav"] a[aria-current="page"] {
+  background: rgba(184, 242, 91, 0.12) !important;
+}
+[data-testid="stSidebarNav"] a[aria-current="page"] span { color: #D6FF8F !important; }
+
+/* --- En-tête d'écran ------------------------------------------------------ */
+.st-key-fw-header { animation: fw-rise 640ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* --- Cartes en verre dépoli ----------------------------------------------- */
+[class*="st-key-fw-card"],
+[class*="st-key-fw-stat"] {
+  background: rgba(29, 26, 43, 0.72) !important;
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 1.125rem !important;
+  animation: fw-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transition: transform 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+[class*="st-key-fw-stat"] { padding: 1rem 1.15rem !important; }
+[class*="st-key-fw-stat"] p { font-size: 0.875rem; white-space: nowrap; }
+[class*="st-key-fw-card"]:hover,
+[class*="st-key-fw-stat"]:hover {
+  transform: translateY(-4px);
+  border-color: rgba(184, 242, 91, 0.45) !important;
+  box-shadow: 0 0 0 1px rgba(184, 242, 91, 0.2), 0 18px 40px -18px rgba(184, 242, 91, 0.35);
+}
+
+/* Apparition en cascade dans les grilles et rangées. */
+[class*="st-key-fw-grid"] > div:nth-child(2) [class*="st-key-fw-"],
+[data-testid="stHorizontalBlock"] > div:nth-child(2) [class*="st-key-fw-stat"] { animation-delay: 70ms; }
+[class*="st-key-fw-grid"] > div:nth-child(3) [class*="st-key-fw-"],
+[data-testid="stHorizontalBlock"] > div:nth-child(3) [class*="st-key-fw-stat"] { animation-delay: 140ms; }
+[class*="st-key-fw-grid"] > div:nth-child(4) [class*="st-key-fw-"],
+[data-testid="stHorizontalBlock"] > div:nth-child(4) [class*="st-key-fw-stat"] { animation-delay: 210ms; }
+[class*="st-key-fw-grid"] > div:nth-child(n+5) [class*="st-key-fw-"] { animation-delay: 280ms; }
+
+/* --- Carte vedette (suggestion, génération) : bordure aurore -------------- */
+.st-key-fw-card-suggestion,
+.st-key-fw-card-generate,
+.st-key-fw-card-why {
+  position: relative;
+  isolation: isolate;
+  border: 2px solid transparent !important;
+  background:
+    linear-gradient(#1D1A2B, #1D1A2B) padding-box,
+    conic-gradient(from var(--fw-a), #B8F25B, #A99BFF, #FF9E7A, #B8F25B) border-box !important;
+  animation: fw-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both, fw-spin 8s linear infinite;
+  overflow: visible !important;
+}
+.st-key-fw-card-suggestion::before,
+.st-key-fw-card-generate::before {
+  content: "";
+  position: absolute;
+  inset: 15% 22%;
+  z-index: -1;
+  border-radius: 50%;
+  background: #7A5CFF;
+  filter: blur(60px);
+  animation: fw-breathe 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.st-key-fw-card-suggestion:hover,
+.st-key-fw-card-generate:hover,
+.st-key-fw-card-why:hover { transform: none; }
+
+/* --- Compteurs animés ------------------------------------------------------ */
+.fw-stat { display: flex; flex-direction: column; gap: 0.1rem; }
+.fw-count {
+  font-family: Sora, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 2.35rem;
+  line-height: 1.1;
+  counter-reset: fw-n var(--fw-n);
+  animation: fw-count 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 250ms both;
+}
+.fw-count::after { content: counter(fw-n); }
+.fw-count--warn { color: #FFC58F; }
+.fw-count--alert { color: #FF7B6B; }
+.fw-count--accent { color: #B8F25B; }
+.fw-sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* --- Anneau de fraîcheur ---------------------------------------------------- */
+.fw-ring {
+  --c: #ABA5C4;
+  width: 58px; height: 58px; flex: 0 0 58px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: conic-gradient(var(--c) calc(var(--fw-p) * 1%), #2C2840 0);
+  animation: fw-ring 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) 350ms both;
+}
+.fw-ring span {
+  width: 46px; height: 46px; border-radius: 50%;
+  background: #1D1A2B;
+  display: grid; place-items: center;
+  font: 700 0.8rem/1 Manrope, system-ui, sans-serif;
+  color: var(--c);
+}
+.fw-ring--expired { --c: #FF7B6B; animation: fw-ring 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) 350ms both, fw-pulse 2.2s ease-out 1.6s infinite; }
+.fw-ring--soon    { --c: #FFC58F; }
+.fw-ring--ok      { --c: #B8F25B; }
+.fw-ring--unknown { --c: #ABA5C4; }
+
+/* --- Bandeau d'accueil (connexion) ---------------------------------------- */
 .st-key-fw-hero {
   position: relative;
   overflow: hidden;
-  padding: 2rem 1.75rem !important;
-  border-radius: 1.25rem;
+  padding: 2.25rem 1.9rem !important;
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   background:
-    radial-gradient(120% 140% at 0% 0%, rgba(124, 203, 162, 0.28), transparent 55%),
-    radial-gradient(120% 140% at 100% 100%, rgba(245, 165, 74, 0.18), transparent 55%);
-  animation: fw-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    radial-gradient(120% 140% at 0% 0%, rgba(184, 242, 91, 0.20), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, rgba(122, 92, 255, 0.35), transparent 55%),
+    rgba(29, 26, 43, 0.72);
+  animation: fw-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+.st-key-fw-hero-mark { animation: fw-float 5s ease-in-out infinite; }
 
-.st-key-fw-hero-mark {
-  animation: fw-float 5s ease-in-out infinite;
-}
-
-/* --- Cartes (aliments, statistiques, sections) -------------------------- */
-[class*="st-key-fw-card"],
-[class*="st-key-fw-stat"] {
-  animation: fw-rise 460ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
-}
-
-[class*="st-key-fw-card"]:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 28px -14px rgba(23, 33, 28, 0.35);
-}
-
-/* Léger décalage d'apparition dans les grilles : effet « cascade ». */
-[class*="st-key-fw-grid"] > div:nth-child(2) [class*="st-key-fw-card"] { animation-delay: 50ms; }
-[class*="st-key-fw-grid"] > div:nth-child(3) [class*="st-key-fw-card"] { animation-delay: 100ms; }
-[class*="st-key-fw-grid"] > div:nth-child(4) [class*="st-key-fw-card"] { animation-delay: 150ms; }
-[class*="st-key-fw-grid"] > div:nth-child(n+5) [class*="st-key-fw-card"] { animation-delay: 200ms; }
-
-/* Liseré de statut à gauche des cartes d'aliments (complète le badge texte). */
-[class*="st-key-fw-card-expired"]       { border-left: 4px solid #B42318 !important; }
-[class*="st-key-fw-card-expiring_soon"] { border-left: 4px solid #D97706 !important; }
-[class*="st-key-fw-card-ok"]            { border-left: 4px solid #3F8F68 !important; }
-[class*="st-key-fw-card-unknown"]       { border-left: 4px solid #8A948F !important; }
-
-/* --- Squelette de chargement -------------------------------------------- */
+/* --- Squelette de chargement ----------------------------------------------- */
 .fw-skeleton {
   height: 1rem;
   margin: 0.5rem 0;
   border-radius: 999px;
   background: linear-gradient(90deg,
-    rgba(127, 140, 133, 0.12) 25%,
-    rgba(127, 140, 133, 0.28) 50%,
-    rgba(127, 140, 133, 0.12) 75%);
+    rgba(169, 155, 255, 0.10) 25%,
+    rgba(184, 242, 91, 0.22) 50%,
+    rgba(169, 155, 255, 0.10) 75%);
   background-size: 200% 100%;
   animation: fw-shimmer 1.4s linear infinite;
 }
 .fw-skeleton.fw-skeleton--title { height: 1.5rem; width: 55%; }
 .fw-skeleton.fw-skeleton--short { width: 35%; }
 
-/* --- État vide ----------------------------------------------------------- */
-.st-key-fw-empty {
+/* --- État vide --------------------------------------------------------------- */
+[class*="st-key-fw-empty"] {
   text-align: center;
   padding: 2.5rem 1rem !important;
   animation: fw-fade 400ms ease-out both;
 }
 
-/* --- Mobile -------------------------------------------------------------- */
+/* --- Mobile ------------------------------------------------------------------ */
 @media (max-width: 640px) {
-  .st-key-fw-hero { padding: 1.5rem 1.25rem !important; }
-  [class*="st-key-fw-card"]:hover { transform: none; }
+  .st-key-fw-hero { padding: 1.6rem 1.25rem !important; }
+  [class*="st-key-fw-card"]:hover,
+  [class*="st-key-fw-stat"]:hover { transform: none; }
+  .fw-count { font-size: 1.9rem; }
 }
 
-/* --- Accessibilité : moins de mouvement ---------------------------------- */
+/* --- Accessibilité : moins de mouvement ---------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
   }
+  .fw-count { --fw-n: var(--to); }
+  .fw-ring { --fw-p: var(--to); }
 }
