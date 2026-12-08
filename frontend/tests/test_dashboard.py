@@ -14,7 +14,7 @@ from fridgewise_ui.api.errors import ApiError
 from fridgewise_ui.api.mock import MockApi
 from fridgewise_ui.dashboard import greeting_name, meal_moment
 from fridgewise_ui.recipes import MEAL_LABELS
-from tests.conftest import login_demo, shows
+from tests.conftest import login_demo, shows, stats
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 LIVE_URL = os.environ.get("FRIDGEWISE_INTEGRATION_URL")
@@ -57,9 +57,8 @@ def _dashboard(monkeypatch, url: str | None = None) -> AppTest:
 def test_tableau_de_bord(monkeypatch):
     at = _dashboard(monkeypatch)
     assert shows(at, "Tableau de bord")
-    assert at.title[0].value.endswith("Démo !")
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics == {"En stock": "8", "Bientôt périmés": "3", "Expirés": "1", "À acheter": "0"}
+    assert at.title[0].value.endswith("Démo\u00a0!")
+    assert stats(at) == {"En stock": 8, "Bientôt périmés": 3, "Expirés": 1, "À acheter": 0}
     urgent = [m.value for m in at.markdown if m.value.startswith("**")]
     assert urgent == ["**Yogourt grec**", "**Épinards**", "**Œufs**", "**Poitrines de poulet**"]
     assert any("Que manger maintenant" in m.value for m in at.markdown)
@@ -111,7 +110,7 @@ def test_panne_de_suggestion_n_empeche_pas_le_tableau(monkeypatch):
     _button(at, "Me proposer une idée").click().run()
     assert any("Suggestion indisponible" in w.value for w in at.warning)
     assert _button(at, "Réessayer")
-    assert {m.label for m in at.metric} >= {"En stock", "À acheter"}
+    assert set(stats(at)) >= {"En stock", "À acheter"}
 
 
 def test_suggestion_vide_a_la_deconnexion(monkeypatch):
@@ -127,7 +126,7 @@ def test_compteur_a_acheter(monkeypatch):
     at.text_input(key="fw-shop-name").input("Lait")
     next(b for b in at.button if b.label == "Ajouter à la liste").click().run()
     at.switch_page("views/dashboard.py").run()
-    assert {m.label: m.value for m in at.metric}["À acheter"] == "1"
+    assert stats(at)["À acheter"] == 1
 
 
 @pytest.mark.skipif(not LIVE_URL, reason="FRIDGEWISE_INTEGRATION_URL non défini")
@@ -143,4 +142,4 @@ def test_vrai_backend_suggestion(monkeypatch):
 def test_vrai_backend_tableau_de_bord(monkeypatch):
     at = _dashboard(monkeypatch, LIVE_URL)
     assert shows(at, "Tableau de bord")
-    assert int({m.label: m.value for m in at.metric}["En stock"]) > 0
+    assert stats(at)["En stock"] > 0

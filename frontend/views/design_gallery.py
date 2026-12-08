@@ -90,8 +90,8 @@ page_header(
 # --- Typographie ---------------------------------------------------------------
 st.header("Typographie")
 with st.container(border=True, key="fw-card-typo"):
-    st.markdown("# Fraunces pour les titres")
-    st.markdown("### Inter pour le texte courant")
+    st.markdown("# Sora pour les titres")
+    st.markdown("### Manrope pour le texte courant")
     st.write("Corps de texte : lisible, sobre, pensé pour un usage rapide au quotidien.")
     st.caption("Légende et informations secondaires.")
 
@@ -100,8 +100,8 @@ st.header("Tuiles de statistiques")
 stats = st.grid("auto", min_column_width=150, key="fw-grid-stats")
 with stats:
     stat_tile("En stock", 24, icon=":material/inventory_2:")
-    stat_tile("Expirent bientôt", 3, icon=":material/schedule:")
-    stat_tile("Expirés", 1, icon=":material/error:")
+    stat_tile("Expirent bientôt", 3, icon=":material/schedule:", tone="warn")
+    stat_tile("Expirés", 1, icon=":material/error:", tone="alert")
     stat_tile("Repas cuisinés", 5, icon=":material/restaurant:")
 
 # --- Statuts de péremption ---------------------------------------------------------

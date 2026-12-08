@@ -124,7 +124,8 @@ name = greeting_name(profile.display_name, auth.user.email if auth else None)
 
 with st.container(key="fw-header", gap="xxsmall"):
     st.caption("TABLEAU DE BORD")
-    st.title(f"{moment.greeting}{', ' + escape_md(name) if name else ''} !")
+    # espace insécable avant « ! » (typographie française : jamais seul en début de ligne)
+    st.title(f"{moment.greeting}{', ' + escape_md(name) if name else ''}\u00a0!")
     st.markdown(f":gray[C'est l'heure du {moment.label}.]")
 
 if not items:
@@ -144,9 +145,9 @@ summary = summarize(items)
 stats = st.grid("auto", min_column_width=150, key="fw-grid-dashboard-stats")
 with stats:
     stat_tile("En stock", summary.total, icon=":material/inventory_2:")
-    stat_tile("Bientôt périmés", summary.expiring_soon, icon=":material/schedule:")
-    stat_tile("Expirés", summary.expired, icon=":material/error:")
-    stat_tile("À acheter", len(to_buy), icon=":material/shopping_cart:")
+    stat_tile("Bientôt périmés", summary.expiring_soon, icon=":material/schedule:", tone="warn")
+    stat_tile("Expirés", summary.expired, icon=":material/error:", tone="alert")
+    stat_tile("À acheter", len(to_buy), icon=":material/shopping_cart:", tone="accent")
 
 st.subheader("À consommer en priorité")
 if urgent:

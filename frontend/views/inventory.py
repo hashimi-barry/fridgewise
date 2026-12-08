@@ -255,8 +255,8 @@ summary = summarize(items)
 stats = st.grid("auto", min_column_width=150, key="fw-grid-inventory-stats")
 with stats:
     stat_tile("En stock", summary.total, icon=":material/inventory_2:")
-    stat_tile("Bientôt périmés", summary.expiring_soon, icon=":material/schedule:")
-    stat_tile("Expirés", summary.expired, icon=":material/error:")
+    stat_tile("Bientôt périmés", summary.expiring_soon, icon=":material/schedule:", tone="warn")
+    stat_tile("Expirés", summary.expired, icon=":material/error:", tone="alert")
 
 category_labels = {c.value: c.label for c in categories}
 filters = st.container(horizontal=True, gap="small", vertical_alignment="bottom")

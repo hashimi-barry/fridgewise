@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import html
+import re
+
 import pytest
 
 from fridgewise_ui.contracts import AuthSession
@@ -63,3 +66,16 @@ def _clean_env(monkeypatch):
     """Chaque test part d'un environnement neutre (pas de démo, mode http)."""
     for var in ("FRIDGEWISE_DEMO", "FRIDGEWISE_API_MODE", "FRIDGEWISE_BACKEND_URL"):
         monkeypatch.delenv(var, raising=False)
+
+
+_STAT = re.compile(r'data-label="([^"]*)" data-value="(\d+)"')
+
+
+def stats(at) -> dict[str, int]:
+    """Compteurs affichés par ``stat_tile`` : {libellé : valeur}."""
+    found = {}
+    for element in at.html:
+        match = _STAT.search(str(element.proto.body))
+        if match:
+            found[html.unescape(match.group(1))] = int(match.group(2))
+    return found
