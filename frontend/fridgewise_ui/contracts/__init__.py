@@ -14,6 +14,7 @@ from fridgewise_ui.contracts.generation import (
     GenerateResponse,
     GenerationInfo,
     ShoppingNeed,
+    SuggestionRequest,
     TargetLine,
     TargetRequest,
     TargetResponse,
@@ -26,7 +27,7 @@ from fridgewise_ui.contracts.inventory import (
     InventoryItemUpdate,
 )
 from fridgewise_ui.contracts.profile import Profile, ProfileUpdate
-from fridgewise_ui.contracts.recipes import Recipe, RecipeIngredient, RecipeSummary
+from fridgewise_ui.contracts.recipes import Recipe, RecipeIngredient, RecipeRating, RecipeSummary
 from fridgewise_ui.contracts.shopping import (
     FromRecipeResult,
     PurchaseRequest,
@@ -56,12 +57,14 @@ __all__ = [
     "PurchaseRequest",
     "Recipe",
     "RecipeIngredient",
+    "RecipeRating",
     "RecipeSummary",
     "ShoppingItem",
     "ShoppingItemCreate",
     "ShoppingItemUpdate",
     "ShoppingNeed",
     "SignUpRequest",
+    "SuggestionRequest",
     "TargetLine",
     "TargetRequest",
     "TargetResponse",

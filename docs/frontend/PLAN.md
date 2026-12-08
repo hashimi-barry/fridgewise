@@ -35,7 +35,7 @@ testée, puis démontrée avant de passer à la suivante.
 | 5 | Ajout par photo | Caméra / fichier, appel d'extraction, écran de confirmation éditable | Membres 2 et 3 | 26 nov. ✅ (extraction simulée) |
 | 6 | Profil | Restrictions, préférences, temps maximal | Membre 2 | 26 nov. ✅ |
 | 7 | Tableau de bord | Suggestion selon l'heure, « à consommer en priorité » | Membres 2 et 4 | 26 nov. ✅ (sans IA) |
-| 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | 1er déc. ✅ (sans justification ni note : backend en attente) |
+| 8 | Repas et recette | Repas sur demande, recette justifiée, « J'ai préparé ce repas », note 1–5 | Membres 2 et 4 | ✅ 1er déc., justification et note le 8 déc. |
 | 9 | Plat ciblé et épicerie | Classement des ingrédients, substituts, liste d'épicerie | Membre 4 | épicerie ✅ 26 nov. ; plat ciblé ✅ 1er déc. |
 | 10 | Qualité et démo | Messages d'erreur, accessibilité, test utilisateurs, scénarios de démo | Tous | 6 déc. |
 
@@ -190,7 +190,24 @@ quand sa route de génération sera exposée.
 - **Critères de sortie :** une panne du service de génération n'empêche pas l'affichage du reste
   du tableau de bord.
 
-### Pièce 8 — Repas sur demande et recette ✅ (partie disponible côté backend)
+### Écarts du 5 décembre réglés le 8 décembre
+
+Liste de `docs/generation-contrat-frontend.md`, section 8 :
+
+| # | Réglé |
+|---|---|
+| F1, F5 | Carte « Que manger maintenant ? » branchée sur `POST /recipes/suggestion` (fragment isolé, au clic, titre d'après le `meal_type` reçu, « Autre suggestion » écarte la précédente) ; salutation alignée (dîner jusqu'à 14 h 59) |
+| F6, F7 | `suggest_recipe`, `rate_recipe`, nouveaux champs de `Recipe` ; instantané OpenAPI régénéré |
+| F9 | Plus d'invitation à réessayer après un délai dépassé ou une coupure |
+| F12 | Justification, facultatifs avec substitut, lot disparu, note de 1 à 5 sur l'écran Recette |
+| F13 | Plat ciblé : plus de présélection ni de bouton « facultatifs » ; après un échec, seules les lignes restantes sont renvoyées |
+| B6 | `empty_inventory` : message et lien vers l'inventaire |
+| PR #20 | Dates proposées (`shelf_life_days`) dans la confirmation photo |
+
+F8 (lire `details` quand c'est un objet) n'est pas fait : il ne sert qu'à afficher `log_id`,
+que le contrat demande de ne pas montrer.
+
+### Pièce 8 — Repas sur demande et recette ✅
 
 **Livré (1er déc.) :** type de repas (prérempli selon l'heure) et temps disponible, rappel
 du profil appliqué, génération au clic seulement (`POST /recipes/generate`, aucun nouvel
@@ -201,8 +218,8 @@ Recettes proposées à rouvrir. Vue Recette : ingrédients avec le stock disponi
 les retraits avant confirmation (bouton actif selon `can_consume`), « Pas cette fois »,
 ajout des manquants à la liste (une seule fois), volet « Comment l'IA a produit cette
 réponse » (tentatives et erreurs du validateur). Testé contre le vrai backend (LLM simulé).
-**En attente du backend (B1 à B3) :** « Pourquoi cette recette ? », ingrédients groupés
-obligatoire / facultatif, note de 1 à 5.
+**Ajouté le 8 décembre :** « Pourquoi cette recette ? », facultatifs avec substitut, lot
+disparu, note de 1 à 5.
 
 **Plan initial :**
 

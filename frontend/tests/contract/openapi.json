@@ -139,13 +139,29 @@
       "title": "Label",
       "type": "string"
      },
+     "shelf_life_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Durée de conservation proposée (jours) pour un aliment sans date imprimée : le frontend pré-remplit aujourd'hui + ce nombre, marqué expiry_is_estimated, modifiable par l'utilisateur. null : pas de proposition.",
+      "examples": [
+       5
+      ],
+      "title": "Shelf Life Days"
+     },
      "value": {
       "$ref": "#/components/schemas/Category"
      }
     },
     "required": [
      "value",
-     "label"
+     "label",
+     "shelf_life_days"
     ],
     "title": "CategoryOut",
     "type": "object"
@@ -469,10 +485,22 @@
      },
      "attempts": {
       "items": {
-       "$ref": "#/components/schemas/AttemptOut"
+       "$ref": "#/components/schemas/LoggedAttempt"
       },
       "title": "Attempts",
       "type": "array"
+     },
+     "cost_usd": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Coût estimé de toutes les tentatives, en dollars US ; null en mode simulé",
+      "title": "Cost Usd"
      },
      "created_at": {
       "format": "date-time",
@@ -561,6 +589,18 @@
      "attempt_count": {
       "title": "Attempt Count",
       "type": "integer"
+     },
+     "cost_usd": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Coût estimé de toutes les tentatives, en dollars US ; null en mode simulé",
+      "title": "Cost Usd"
      },
      "created_at": {
       "format": "date-time",
@@ -934,6 +974,82 @@
     "title": "ItemSource",
     "type": "string"
    },
+   "LoggedAttempt": {
+    "properties": {
+     "accepted": {
+      "title": "Accepted",
+      "type": "boolean"
+     },
+     "attempt": {
+      "title": "Attempt",
+      "type": "integer"
+     },
+     "cost_usd": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Estimation d'après le tarif public du modèle",
+      "title": "Cost Usd"
+     },
+     "errors": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "input_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Input Tokens"
+     },
+     "output_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Raisonnement compris",
+      "title": "Output Tokens"
+     },
+     "raw_output": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Raw Output"
+     }
+    },
+    "required": [
+     "attempt",
+     "raw_output",
+     "accepted",
+     "errors"
+    ],
+    "title": "LoggedAttempt",
+    "type": "object"
+   },
    "LoginRequest": {
     "additionalProperties": false,
     "properties": {
@@ -1220,6 +1336,17 @@
       "title": "Instructions",
       "type": "array"
      },
+     "justification": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Justification"
+     },
      "missing_count": {
       "title": "Missing Count",
       "type": "integer"
@@ -1234,6 +1361,30 @@
        }
       ],
       "title": "Prep Minutes"
+     },
+     "rated_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rated At"
+     },
+     "rating": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Note de l'utilisateur, 1 à 5 ; null si pas notée",
+      "title": "Rating"
      },
      "servings": {
       "anyOf": [
@@ -1293,6 +1444,23 @@
       "minItems": 1,
       "title": "Instructions",
       "type": "array"
+     },
+     "justification": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "« Pourquoi cette recette ? », écrite par le LLM",
+      "examples": [
+       "Les épinards périment demain"
+      ],
+      "title": "Justification"
      },
      "llm_payload": {
       "anyOf": [
@@ -1385,9 +1553,21 @@
       "title": "Is Missing",
       "type": "boolean"
      },
+     "lot_removed": {
+      "default": false,
+      "description": "Lié à un lot à la création, mais ce lot a été supprimé ou épuisé depuis : la recette n'est plus consommable (can_consume false). is_missing est vrai aussi.",
+      "title": "Lot Removed",
+      "type": "boolean"
+     },
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "optional": {
+      "default": false,
+      "description": "true = facultatif ; false = obligatoire",
+      "title": "Optional",
+      "type": "boolean"
      },
      "position": {
       "title": "Position",
@@ -1396,6 +1576,18 @@
      "quantity": {
       "title": "Quantity",
       "type": "number"
+     },
+     "substitute": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Remplacement conseillé (texte)",
+      "title": "Substitute"
      },
      "unit": {
       "$ref": "#/components/schemas/Unit"
@@ -1439,6 +1631,12 @@
       "title": "Name",
       "type": "string"
      },
+     "optional": {
+      "default": false,
+      "description": "true = facultatif, la recette se fait sans",
+      "title": "Optional",
+      "type": "boolean"
+     },
      "quantity": {
       "anyOf": [
        {
@@ -1454,6 +1652,23 @@
       ],
       "title": "Quantity"
      },
+     "substitute": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Remplacement conseillé, en texte (pas de lot lié, pas garanti en stock)",
+      "examples": [
+       "Persil séché"
+      ],
+      "title": "Substitute"
+     },
      "unit": {
       "$ref": "#/components/schemas/Unit",
       "examples": [
@@ -1467,6 +1682,33 @@
      "unit"
     ],
     "title": "RecipeIngredientIn",
+    "type": "object"
+   },
+   "RecipeRating": {
+    "additionalProperties": false,
+    "description": "Corps de PUT /api/v1/recipes/{id}/rating. null efface la note.",
+    "properties": {
+     "rating": {
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       4
+      ],
+      "title": "Rating"
+     }
+    },
+    "required": [
+     "rating"
+    ],
+    "title": "RecipeRating",
     "type": "object"
    },
    "RecipeStatus": {
@@ -1813,6 +2055,28 @@
      "email_confirmation_required"
     ],
     "title": "SignUpResponse",
+    "type": "object"
+   },
+   "SuggestionRequest": {
+    "additionalProperties": false,
+    "description": "Seul `available_minutes` (facultatif) : le type de repas vient de l'heure.",
+    "properties": {
+     "available_minutes": {
+      "anyOf": [
+       {
+        "maximum": 1440.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Temps disponible maintenant ; la limite appliquée est min(ceci, temps max du profil)",
+      "title": "Available Minutes"
+     }
+    },
+    "title": "SuggestionRequest",
     "type": "object"
    },
    "TargetLine": {
@@ -2251,7 +2515,7 @@
   },
   "/api/v1/categories": {
    "get": {
-    "description": "Pour les menus déroulants du frontend et le prompt d'extraction (sans authentification).",
+    "description": "Pour les menus déroulants du frontend, le prompt d'extraction et la date proposée\nd'un aliment sans date (sans authentification).",
     "operationId": "list_categories_api_v1_categories_get",
     "responses": {
      "200": {
@@ -2893,11 +3157,18 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/GenerateRequest"
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/GenerateRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
        }
       }
-     },
-     "required": true
+     }
     },
     "responses": {
      "201": {
@@ -2927,6 +3198,60 @@
      }
     ],
     "summary": "Generate",
+    "tags": [
+     "generation"
+    ]
+   }
+  },
+  "/api/v1/recipes/suggestion": {
+   "post": {
+    "description": "Propose le repas du moment (déjeuner, dîner, souper ou collation selon l'heure locale)\navec l'inventaire, et l'enregistre (statut `proposed`).\n\nMêmes règles et mêmes erreurs que `/generate` ; `meal_type` de la réponse = type choisi.\nEnsuite : `POST /recipes/{id}/consume` ou `/discard`.\nChaque appel est consigné dans le journal (`GET /generations`), avec `mode = 'suggestion'`\net le type de repas choisi dans `request`.",
+    "operationId": "suggestion_api_v1_recipes_suggestion_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/SuggestionRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GenerateResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Suggestion",
     "tags": [
      "generation"
     ]
@@ -3121,6 +3446,65 @@
      }
     ],
     "summary": "Discard Recipe",
+    "tags": [
+     "recipes"
+    ]
+   }
+  },
+  "/api/v1/recipes/{recipe_id}/rating": {
+   "put": {
+    "description": "Note de l'utilisateur, de 1 à 5 ; `{\"rating\": null}` efface la note.\n\nUne nouvelle note remplace l'ancienne. 409 `conflict` si la recette a été rejetée.",
+    "operationId": "rate_recipe_api_v1_recipes__recipe_id__rating_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "recipe_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Recipe Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecipeRating"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recipe"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Rate Recipe",
     "tags": [
      "recipes"
     ]

@@ -1,8 +1,11 @@
 """Écran : Tableau de bord.
 
-Partie livrée sans IA : salutation selon l'heure, compteurs, aliments à
-consommer en priorité, raccourcis. La carte « Idée de repas » affichera la
-suggestion du membre 4 dès que sa route de génération sera exposée.
+Salutation selon l'heure, suggestion de repas (``POST /recipes/suggestion``),
+compteurs, aliments à consommer en priorité, raccourcis.
+
+La suggestion vit dans un fragment isolé : une panne n'affecte pas le reste. Elle
+n'est demandée qu'au clic (chaque appel enregistre une recette), gardée dans la
+session et titrée d'après le ``meal_type`` renvoyé par le backend.
 """
 
 from __future__ import annotations
@@ -12,10 +15,19 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import streamlit as st
 
+from fridgewise_ui import state
 from fridgewise_ui.api import ApiError, get_api
-from fridgewise_ui.components import empty_state, food_card, handle_api_error, stat_tile
+from fridgewise_ui.components import (
+    empty_state,
+    food_card,
+    handle_api_error,
+    show_generation_error,
+    stat_tile,
+)
+from fridgewise_ui.contracts import SuggestionRequest
 from fridgewise_ui.dashboard import greeting_name, meal_moment, priority_items
 from fridgewise_ui.inventory import summarize
+from fridgewise_ui.recipes import MEAL_LABELS
 from fridgewise_ui.shopping import split
 from fridgewise_ui.state import get_auth
 from fridgewise_ui.text import escape_md
@@ -29,6 +41,72 @@ def _local_now() -> datetime:
         return datetime.now(ZoneInfo(st.context.timezone or DEFAULT_TZ))
     except (ZoneInfoNotFoundError, ValueError):
         return datetime.now(ZoneInfo(DEFAULT_TZ))
+
+
+SUGGESTION_ERROR = "fw-suggestion-error"
+
+
+def _ask_suggestion() -> None:
+    """Nouvelle suggestion ; l'ancienne, si elle existe, est écartée après succès."""
+    previous = st.session_state.get(state.SUGGESTION)
+    api = get_api()
+    try:
+        result = api.suggest_recipe(SuggestionRequest())
+    except ApiError as error:
+        st.session_state[SUGGESTION_ERROR] = error
+        return
+    st.session_state.pop(SUGGESTION_ERROR, None)
+    st.session_state[state.SUGGESTION] = result
+    if previous is not None:
+        try:  # ne pas accumuler de recettes proposées ; 409 = déjà préparée ou écartée
+            api.discard_recipe(previous.recipe.id)
+        except ApiError:
+            pass
+
+
+@st.fragment
+def suggestion_card(urgent_names: list[str]) -> None:
+    """Carte isolée : ses clics ne réexécutent qu'elle, et sa panne reste locale."""
+    with st.container(border=True, key="fw-card-suggestion"):
+        suggestion = st.session_state.get(state.SUGGESTION)
+        error = st.session_state.get(SUGGESTION_ERROR)
+        if suggestion is None:
+            st.markdown("#### :material/restaurant: Que manger maintenant ?")
+            if urgent_names:
+                st.write(
+                    "Une recette adaptée à l'heure, qui utilise en priorité ce qui expire : "
+                    f"{escape_md(', '.join(urgent_names))}."
+                )
+            else:
+                st.write("Une recette adaptée à l'heure, à partir de votre inventaire.")
+        else:
+            recipe = suggestion.recipe
+            meal = MEAL_LABELS.get(suggestion.meal_type or "", "repas")
+            st.caption(f"IDÉE DE {meal.upper()}")
+            st.markdown(f"#### {escape_md(recipe.title)}")
+            if recipe.justification:
+                st.markdown(f":gray[{escape_md(recipe.justification)}]")
+            details = [f"{len(recipe.ingredients)} ingrédient(s)"]
+            if recipe.prep_minutes:
+                details.insert(0, f"{recipe.prep_minutes} min")
+            st.caption(escape_md(" · ".join(details)))
+        if error is not None:
+            st.warning("Suggestion indisponible pour le moment.", icon=":material/cloud_off:")
+            show_generation_error(error)
+
+        actions = st.container(horizontal=True, gap="small")
+        if suggestion is not None:
+            if actions.button("Voir la recette", type="primary", icon=":material/menu_book:",
+                              key="fw-suggestion-open"):  # fmt: skip
+                state.open_recipe(suggestion.recipe.id, suggestion.generation)
+                st.switch_page("views/recipe.py")
+            actions.button("Autre suggestion", icon=":material/refresh:",
+                           on_click=_ask_suggestion, key="fw-suggestion-again")  # fmt: skip
+        elif error is None or error.code not in {"timeout", "network_error"}:
+            # après un délai dépassé, pas de nouvel essai proposé (F9)
+            label = "Réessayer" if error is not None else "Me proposer une idée"
+            actions.button(label, type="primary", icon=":material/auto_awesome:",
+                           on_click=_ask_suggestion, key="fw-suggestion-ask")  # fmt: skip
 
 
 api = get_api()
@@ -60,23 +138,7 @@ if not items:
 
 urgent = priority_items(items)
 
-with st.container(border=True, key="fw-card-suggestion"):
-    head = st.container(horizontal=True, vertical_alignment="center")
-    head.markdown(f"#### :material/restaurant: Idée de {moment.label}")
-    head.space("stretch")
-    with head:
-        st.badge("Bientôt", icon=":material/auto_awesome:", color="gray")
-    if urgent:
-        names = ", ".join(escape_md(i.name) for i in urgent[:3])
-        st.write(
-            f"La suggestion automatique arrive bientôt. Elle utilisera en priorité "
-            f"ce qui expire : {names}."
-        )
-    else:
-        st.write("La suggestion automatique arrive bientôt, à partir de votre inventaire.")
-    st.page_link(
-        "views/meal_on_demand.py", label="Repas sur demande", icon=":material/arrow_forward:"
-    )
+suggestion_card([i.name for i in urgent[:3]])
 
 summary = summarize(items)
 stats = st.grid("auto", min_column_width=150, key="fw-grid-dashboard-stats")

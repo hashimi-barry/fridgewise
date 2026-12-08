@@ -9,6 +9,8 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from fridgewise_ui import state
+from fridgewise_ui.api.errors import ApiError
+from fridgewise_ui.api.mock import MockApi
 from tests.conftest import login_demo, plain
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -71,7 +73,7 @@ def test_plat_incomplet_recette_verrouillee(monkeypatch):
 
 def test_manquants_du_plat_ajoutes_une_seule_fois(monkeypatch):
     at = _ask(_open(monkeypatch, "target_dish.py"), "Pâtes à la crème")
-    add = _button(at, "Ajouter 2 article(s) à la liste")  # obligatoires présélectionnés
+    add = _button(at, "Ajouter 2 article(s) à la liste")  # les deux obligatoires
     add.click().run()
     assert any("Ajouté à votre liste" in plain(s.value) for s in at.success)
     assert not any(b.label.startswith("Ajouter") and "liste" in b.label for b in at.button)
@@ -106,3 +108,28 @@ def test_vrai_backend_plat_cible(monkeypatch):
     at = _ask(_open(monkeypatch, "target_dish.py", url=LIVE_URL), "Pâtes à la crème")
     assert at.session_state[state.TARGET_RESULT] is not None
     assert any("Vous avez" in t for t in _texts(at))
+
+
+def test_echec_au_milieu_ne_renvoie_que_les_lignes_restantes(monkeypatch):
+    calls = []
+    original = MockApi.add_shopping
+
+    def flaky(self, item):
+        calls.append(item.name)
+        if len(calls) == 2:
+            raise ApiError(503, "database_unavailable", "Base indisponible")
+        return original(self, item)
+
+    monkeypatch.setattr(MockApi, "add_shopping", flaky)
+    at = _ask(_open(monkeypatch, "target_dish.py"), "Pâtes à la crème")
+    _button(at, "Ajouter 2 article(s) à la liste").click().run()
+    assert any("Base indisponible" in plain(e.value) for e in at.error)
+    _button(at, "Ajouter 1 article(s) à la liste").click().run()
+    assert calls == ["Pâtes", "Crème 35 %", "Crème 35 %"]  # Pâtes n'est pas renvoyé
+    assert any("Ajouté à votre liste" in plain(s.value) for s in at.success)
+
+
+def test_plat_complet_sans_bouton_facultatifs(monkeypatch):
+    at = _ask(_open(monkeypatch, "target_dish.py"), "omelette")
+    assert not any("facultatifs" in b.label for b in at.button)
+    assert not at.get("pills")

@@ -7,17 +7,15 @@ from pydantic import ValidationError
 
 from fridgewise_ui.contracts import GenerationInfo, Recipe, TargetResponse
 from fridgewise_ui.recipes import (
-    attempt_lines,
     build_generate,
     build_target,
     consumption_preview,
-    default_needs,
     describe_line,
     generation_hint,
     has_shortage,
     ingredient_lines,
     needs_to_items,
-    trace_summary,
+    provider_label,
 )
 
 
@@ -87,22 +85,14 @@ def test_conseil_selon_le_code():
     assert generation_hint("conflict") is None
 
 
-def test_trace_lisible():
-    info = GenerationInfo.model_validate(
-        {
-            "provider": "fake", "prompt_version": "v2", "log_id": None,
-            "attempts": [
-                {"attempt": 1, "raw_output": "{}", "accepted": False,
-                 "errors": [{"code": "item_not_found", "message": "« Lait » : lot inconnu"}]},
-                {"attempt": 2, "raw_output": "{}", "accepted": True, "errors": []},
-            ],
-        }
-    )  # fmt: skip
-    assert trace_summary(info).startswith("2 tentatives")
-    assert attempt_lines(info) == [
-        "Tentative 1 : refusée (« Lait » : lot inconnu)",
-        "Tentative 2 : acceptée par le validateur",
-    ]
+def test_origine_de_la_generation_sans_les_tentatives():
+    def info(provider):
+        return GenerationInfo.model_validate(
+            {"provider": provider, "prompt_version": "v2", "log_id": None, "attempts": []}
+        )
+
+    assert provider_label(info("fake")).startswith("Mode simulation")
+    assert "claude-haiku-5-5" in provider_label(info("anthropic/claude-haiku-5-5"))
 
 
 TARGET = TargetResponse.model_validate(
@@ -122,10 +112,6 @@ TARGET = TargetResponse.model_validate(
         "generation": {"provider": "fake", "prompt_version": "v2", "attempts": []},
     }
 )  # fmt: skip
-
-
-def test_seuls_les_obligatoires_sont_presélectionnes():
-    assert default_needs(TARGET) == [0]
 
 
 def test_lignes_et_articles_de_liste():

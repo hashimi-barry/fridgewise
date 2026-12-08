@@ -14,6 +14,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fridgewise_ui.api.base import SessionStore
 from fridgewise_ui.api.errors import ApiError, ErrorDetail
@@ -33,11 +34,13 @@ from fridgewise_ui.contracts import (
     ProfileUpdate,
     PurchaseRequest,
     Recipe,
+    RecipeRating,
     RecipeSummary,
     ShoppingItem,
     ShoppingItemCreate,
     ShoppingItemUpdate,
     SignUpRequest,
+    SuggestionRequest,
     TargetRequest,
     TargetResponse,
 )
@@ -68,6 +71,13 @@ CATEGORY_LABELS: dict[str, str] = {
     "collations": "Collations",
     "autre": "Autre",
 }
+
+# Durées proposées par le backend (``SHELF_LIFE_DAYS``) ; None = trop variable.
+SHELF_LIFE_DAYS: dict[str, int | None] = {
+    "fruits": 5, "legumes": 5, "viandes": 1, "poissons": 1, "produits_laitiers": 7,
+    "oeufs": 21, "boulangerie": 3, "epicerie_seche": 180, "conserves": 365, "surgeles": 90,
+    "condiments": 30, "boissons": None, "collations": 30, "autre": None,
+}  # fmt: skip
 
 _UNIT_ALIASES: dict[str, tuple[str, float]] = {
     "g": ("g", 1), "gr": ("g", 1), "gramme": ("g", 1), "grammes": ("g", 1),
@@ -106,6 +116,9 @@ def _fold(text: str) -> str:
     """« Œufs » → « oeufs » : comparaison sans accents ni casse."""
     return strip_accents(text.replace("œ", "oe").replace("Œ", "Oe")).lower()
 
+
+# Plages de /recipes/suggestion côté backend (à valider par l'équipe, B9).
+_MEAL_HOURS = ((5, 11, "dejeuner"), (11, 15, "diner"), (17, 21, "souper"))
 
 _MEAL_TITLES = {
     "dejeuner": "Déjeuner",
@@ -256,7 +269,10 @@ class MockApi:
     # --- Référentiels ---------------------------------------------------------------
 
     def categories(self) -> list[CategoryOption]:
-        return [CategoryOption(value=v, label=label) for v, label in CATEGORY_LABELS.items()]
+        return [
+            CategoryOption(value=v, label=label, shelf_life_days=SHELF_LIFE_DAYS[v])
+            for v, label in CATEGORY_LABELS.items()
+        ]
 
     # --- Profil ----------------------------------------------------------------------
 
@@ -361,11 +377,15 @@ class MockApi:
                 {
                     **ing,
                     "is_missing": missing,
+                    # lié à un lot à la création, mais ce lot a été supprimé ou épuisé depuis
+                    "lot_removed": missing and ing["inventory_item_id"] is not None,
                     "available_quantity": None if missing else lot["quantity"],
                 }
             )
         can_consume = raw["status"] == "proposed" and all(
-            i["is_missing"] or i["available_quantity"] >= i["quantity"] for i in ingredients
+            (i["is_missing"] and not i["lot_removed"])
+            or (not i["is_missing"] and i["available_quantity"] >= i["quantity"])
+            for i in ingredients
         )
         return Recipe(
             **{k: v for k, v in raw.items() if k != "ingredients"},
@@ -425,6 +445,15 @@ class MockApi:
         raw["status"] = "discarded"
         return self._to_recipe(user_id, raw)
 
+    def rate_recipe(self, recipe_id: str, rating: RecipeRating) -> Recipe:
+        user_id = self._user()
+        raw = self._find(self._recipes[user_id], recipe_id)
+        if raw["status"] == "discarded":
+            raise ApiError(409, "conflict", "Une recette rejetée ne peut pas être notée.")
+        raw["rating"] = rating.rating
+        raw["rated_at"] = _now() if rating.rating is not None else None
+        return self._to_recipe(user_id, raw)
+
     # --- Génération (membres 2 et 4) -------------------------------------------------
 
     @staticmethod
@@ -451,7 +480,12 @@ class MockApi:
         return [self._items[user_id][i.id] for i in items]
 
     def _save_recipe(
-        self, user_id: str, title: str, minutes: int | None, ingredients: list[dict[str, Any]]
+        self,
+        user_id: str,
+        title: str,
+        minutes: int | None,
+        ingredients: list[dict[str, Any]],
+        justification: str,
     ) -> Recipe:
         recipe_id = _new_id()
         names = ", ".join(i["name"].lower() for i in ingredients[:3])
@@ -468,13 +502,21 @@ class MockApi:
             "status": "proposed",
             "created_at": _now(),
             "consumed_at": None,
+            "justification": justification,
+            "rating": None,
+            "rated_at": None,
             "ingredients": [{"id": _new_id(), "position": n, **ing}
                             for n, ing in enumerate(ingredients)],
         }  # fmt: skip
         return self._to_recipe(user_id, self._recipes[user_id][recipe_id])
 
-    def generate_recipe(self, request: GenerateRequest) -> GenerateResponse:
+    def _generate(self, meal_type: str | None, available: int | None) -> Recipe:
         user_id = self._user()
+        if not any(i.expiry_status != "expired" for i in self.list_inventory()):
+            # comme le backend (B6) : le LLM n'est pas appelé
+            raise ApiError(
+                422, "empty_inventory", "Aucun aliment utilisable : votre inventaire est vide."
+            )
         stock = self._usable_stock(user_id)[:3]
         if not stock:
             raise ApiError(
@@ -482,18 +524,35 @@ class MockApi:
                 "generation_failed",
                 "Aucune recette valide n'a pu être générée avec votre inventaire",
             )
-        limit = self._time_limit(user_id, request.available_minutes)
+        limit = self._time_limit(user_id, available)
         ingredients = [
             {"name": lot["name"], "quantity": round(lot["quantity"] / 2, 2) or lot["quantity"],
              "unit": lot["unit"], "inventory_item_id": lot["id"]}
             for lot in stock
         ]  # fmt: skip
-        base = _MEAL_TITLES.get(request.meal_type or "", "Recette du frigo")
+        ingredients.append(
+            {"name": "Herbes fraîches", "quantity": 5.0, "unit": "g", "inventory_item_id": None,
+             "optional": True, "substitute": "Herbes séchées"}
+        )  # fmt: skip
+        base = _MEAL_TITLES.get(meal_type or "", "Recette du frigo")
         title = f"{base} : {stock[0]['name'].lower()}"
-        recipe = self._save_recipe(user_id, title, min(limit or 20, 20), ingredients)
+        why = (
+            f"{stock[0]['name']} est l'aliment le plus urgent de votre inventaire : "
+            "cette recette l'utilise en priorité, sans rien de périmé."
+        )
+        return self._save_recipe(user_id, title, min(limit or 20, 20), ingredients, why)
+
+    def generate_recipe(self, request: GenerateRequest) -> GenerateResponse:
+        recipe = self._generate(request.meal_type, request.available_minutes)
         return GenerateResponse(
             recipe=recipe, meal_type=request.meal_type, generation=self._trace()
         )
+
+    def suggest_recipe(self, request: SuggestionRequest) -> GenerateResponse:
+        hour = datetime.now(ZoneInfo("America/Toronto")).hour
+        meal = next((m for start, end, m in _MEAL_HOURS if start <= hour < end), "collation")
+        recipe = self._generate(meal, request.available_minutes)
+        return GenerateResponse(recipe=recipe, meal_type=meal, generation=self._trace())
 
     def target_dish(self, request: TargetRequest) -> TargetResponse:
         user_id = self._user()
@@ -538,18 +597,28 @@ class MockApi:
             else:
                 optional.append(line)
 
+        # seulement les obligatoires manquants (décision d'équipe du 2 décembre)
         shopping = [{"name": n["name"], "quantity": n["quantity"], "unit": n["unit"]}
-                    for n in (*required, *optional)]  # fmt: skip
+                    for n in required]  # fmt: skip
         complete = not required
         recipe = None
         if complete:
             ingredients = [
                 {k: line[k] for k in ("name", "quantity", "unit", "inventory_item_id")}
-                for line in (*available, *optional)
-            ]
+                for line in available
+            ] + [
+                {**{k: line[k] for k in ("name", "quantity", "unit", "inventory_item_id")},
+                 "optional": True, "substitute": line["substitute"]}
+                for line in optional
+            ]  # fmt: skip
             limit = self._time_limit(user_id, request.available_minutes)
-            recipe = self._save_recipe(user_id, dish[:1].upper() + dish[1:], min(limit or 25, 25),
-                                       ingredients)  # fmt: skip
+            recipe = self._save_recipe(
+                user_id,
+                dish[:1].upper() + dish[1:],
+                min(limit or 25, 25),
+                ingredients,
+                f"Vous avez déjà l'essentiel pour « {dish} » dans votre inventaire.",
+            )
         return TargetResponse.model_validate(
             {
                 "complete": complete,
@@ -605,6 +674,8 @@ class MockApi:
             )
         added = []
         for ing in recipe.ingredients:
+            if ing.optional:  # les facultatifs ne vont jamais sur la liste (décision d'équipe)
+                continue
             needed = (
                 ing.quantity if ing.is_missing else ing.quantity - (ing.available_quantity or 0)
             )
@@ -691,12 +762,17 @@ class MockApi:
             "status": "proposed",
             "created_at": _now(),
             "consumed_at": None,
+            "justification": "Les épinards expirent demain : cette omelette les utilise "
+                             "en entier avec des œufs que vous avez déjà.",
+            "rating": None,
+            "rated_at": None,
             "ingredients": [
                 {"id": _new_id(), "position": 0, "name": "Œufs", "quantity": 4.0,
                  "unit": "unit", "inventory_item_id": eggs},
                 {"id": _new_id(), "position": 1, "name": "Épinards", "quantity": 100.0,
                  "unit": "g", "inventory_item_id": spinach},
                 {"id": _new_id(), "position": 2, "name": "Ciboulette", "quantity": 10.0,
-                 "unit": "g", "inventory_item_id": None},
+                 "unit": "g", "inventory_item_id": None, "optional": True,
+                 "substitute": "Persil séché"},
             ],
         }  # fmt: skip

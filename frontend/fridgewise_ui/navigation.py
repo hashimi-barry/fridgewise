@@ -80,7 +80,8 @@ PAGES: tuple[PageSpec, ...] = (
         (
             "GET /api/v1/inventory",
             "GET /api/v1/shopping-list",
-            "POST /api/v1/recipes/suggestion (PR #21, en attente)",
+            "POST /api/v1/recipes/suggestion",
+            "POST /api/v1/recipes/{id}/discard",
         ),
         default=True,
     ),
@@ -152,6 +153,7 @@ PAGES: tuple[PageSpec, ...] = (
             "GET /api/v1/recipes/{id}",
             "POST /api/v1/recipes/{id}/consume",
             "POST /api/v1/recipes/{id}/discard",
+            "PUT /api/v1/recipes/{id}/rating",
             "POST /api/v1/shopping-list/from-recipe/{id}",
         ),
         hidden=True,

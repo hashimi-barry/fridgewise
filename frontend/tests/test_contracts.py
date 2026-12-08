@@ -59,6 +59,8 @@ REQUESTS = {
     c.PurchaseRequest: "PurchaseRequest",
     c.GenerateRequest: "GenerateRequest",
     c.TargetRequest: "TargetRequest",
+    c.SuggestionRequest: "SuggestionRequest",
+    c.RecipeRating: "RecipeRating",
 }
 
 # Routes appelées par HttpApi.
@@ -83,6 +85,8 @@ ENDPOINTS = [
     ("post", "/api/v1/recipes/{recipe_id}/discard"),
     ("post", "/api/v1/recipes/generate"),
     ("post", "/api/v1/recipes/target"),
+    ("post", "/api/v1/recipes/suggestion"),
+    ("put", "/api/v1/recipes/{recipe_id}/rating"),
     ("post", "/api/v1/ai/extract"),
     ("get", "/api/v1/shopping-list"),
     ("post", "/api/v1/shopping-list"),

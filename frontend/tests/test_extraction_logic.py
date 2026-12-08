@@ -12,6 +12,8 @@ from fridgewise_ui.extraction import (
     MAX_IMAGE_BYTES,
     check_image,
     count_to_review,
+    keep_user_dates,
+    proposed_date,
     rows_to_creates,
     to_rows,
 )
@@ -125,3 +127,48 @@ def test_rien_a_enregistrer():
 def test_plus_de_50_produits_refuse():
     rows = [{"name": f"x{i}", "quantity": 1, "unit": "g"} for i in range(51)]
     assert any("50" in e for e in rows_to_creates(rows)[1])
+
+
+SHELF = {"fruits": 5, "boulangerie": 3, "boissons": None}
+TODAY_ = date(2026, 12, 8)
+
+
+def test_date_proposee_selon_la_categorie():
+    assert proposed_date("fruits", SHELF, TODAY_) == date(2026, 12, 13)
+    assert proposed_date("boissons", SHELF, TODAY_) is None  # trop variable
+    assert proposed_date(None, SHELF, TODAY_) is None
+
+
+def test_dates_manquantes_preremplies_et_estimees():
+    rows = {r["name"]: r for r in to_rows(RESULT, SHELF, TODAY_)}
+    assert rows["Bananes"]["expiry_date"] == date(2026, 12, 13)
+    assert rows["Bananes"]["estimated"] and rows["Bananes"]["prefilled"]
+    assert rows["Pain"]["expiry_date"] == date(2026, 12, 11)
+    assert rows["Lait"]["expiry_date"] is None and not rows["Lait"]["prefilled"]
+
+
+def test_date_proposee_gardee_reste_estimee():
+    rows = to_rows(RESULT, SHELF, TODAY_)
+    kept = keep_user_dates(rows, [dict(r) for r in rows])
+    bananas = next(r for r in kept if r["name"] == "Bananes")
+    assert bananas["estimated"] is True
+
+
+def test_date_proposee_modifiee_devient_saisie():
+    rows = to_rows(RESULT, SHELF, TODAY_)
+    edited = [dict(r) for r in rows]
+    for row in edited:
+        if row["name"] == "Bananes":
+            row["expiry_date"] = pd.Timestamp("2026-12-20")
+    bananas = next(r for r in keep_user_dates(rows, edited) if r["name"] == "Bananes")
+    assert bananas["estimated"] is False
+
+
+def test_date_proposee_effacee_part_sans_date():
+    rows = to_rows(RESULT, SHELF, TODAY_)
+    edited = [{**r, "expiry_date": None} if r["name"] == "Bananes" else dict(r) for r in rows]
+    edited = [{**r, "quantity": r["quantity"] or 1, "unit": r["unit"] or "unit"} for r in edited]
+    creates, errors = rows_to_creates(keep_user_dates(rows, edited))
+    assert errors == []
+    bananas = next(c for c in creates if c.name == "Bananes")
+    assert bananas.expiry_date is None and bananas.expiry_is_estimated is False

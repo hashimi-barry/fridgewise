@@ -1,4 +1,4 @@
-"""Génération de recettes (contrat, section 7 : ``/recipes/generate`` et ``/recipes/target``).
+"""Génération de recettes : ``/recipes/generate``, ``/recipes/target`` et ``/recipes/suggestion``.
 
 Calqué sur ``backend/app/schemas/generation_api.py`` (membres 2 et 4). Chaque
 appel réussi enregistre une recette côté backend : le frontend n'appelle donc ces
@@ -26,6 +26,10 @@ class _GenerationRequest(RequestModel):
 
 class GenerateRequest(_GenerationRequest):
     meal_type: MealType | None = None
+
+
+class SuggestionRequest(_GenerationRequest):
+    """Corps de ``POST /recipes/suggestion`` : le type de repas est déduit de l'heure."""
 
 
 class TargetRequest(_GenerationRequest):

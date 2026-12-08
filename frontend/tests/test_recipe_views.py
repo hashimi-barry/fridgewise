@@ -63,14 +63,55 @@ def test_formulaire_et_recettes_proposees(monkeypatch):
     assert any("Recettes proposées" == s.value for s in at.subheader)  # recette de démo
 
 
-def test_generer_ouvre_la_recette_avec_sa_trace(monkeypatch):
+def test_generer_ouvre_la_recette_avec_justification(monkeypatch):
     at = _open(monkeypatch, "meal_on_demand.py")
     at.segmented_control(key="fw-meal-type").set_value("souper")
     at.segmented_control(key="fw-meal-time").set_value("15 min")
     _generate(at)
     assert at.title[0].value.startswith("Poêlée du soir")
-    assert any("Comment l'IA a produit cette réponse" in e.label for e in at.expander)
-    assert any("acceptée par le validateur" in t for t in _texts(at))
+    assert any("Pourquoi cette recette" in t for t in _texts(at))
+    assert any("Mode simulation" in plain(c.value) for c in at.caption)
+    assert not at.expander  # les tentatives du LLM ne sont pas montrées (contrat §1)
+    assert any("facultatif" in t and "Herbes séchées" in t for t in _texts(at))
+
+
+def test_peu_importe_n_envoie_pas_de_type_de_repas(monkeypatch):
+    seen = []
+    original = MockApi.generate_recipe
+
+    def spy(self, request):
+        seen.append(request)
+        return original(self, request)
+
+    monkeypatch.setattr(MockApi, "generate_recipe", spy)
+    at = _open(monkeypatch, "meal_on_demand.py")
+    at.segmented_control(key="fw-meal-type").set_value("peu_importe")
+    _generate(at)
+    assert seen[0].payload() == {}
+
+
+def test_inventaire_vide_message_et_lien(monkeypatch):
+    def empty(self, request):
+        raise ApiError(422, "empty_inventory", "Aucun aliment utilisable")
+
+    monkeypatch.setattr(MockApi, "generate_recipe", empty)
+    at = _open(monkeypatch, "meal_on_demand.py")
+    _button(at, "Générer une recette").click().run()
+    assert any("Aucun aliment utilisable" in plain(e.value) for e in at.error)
+    assert any("non périmés" in plain(c.value) for c in at.caption)
+    assert any(link.label == "Voir mon inventaire" for link in at.get("page_link"))
+
+
+def test_delai_depasse_sans_invitation_a_reessayer(monkeypatch):
+    def slow(self, request):
+        raise ApiError(0, "timeout", "Le serveur met trop de temps à répondre.")
+
+    monkeypatch.setattr(MockApi, "generate_recipe", slow)
+    at = _open(monkeypatch, "meal_on_demand.py")
+    _button(at, "Générer une recette").click().run()
+    captions = [plain(c.value) for c in at.caption]
+    assert not any("réessayer dans un instant" in c.lower() for c in captions)
+    assert any("Recettes proposées" in c for c in captions)
 
 
 def test_echec_de_generation_message_clair_sans_recette(monkeypatch):
@@ -113,6 +154,27 @@ def test_annuler_ne_retire_rien(monkeypatch):
     assert _button(at, "J'ai préparé ce repas")  # toujours proposée
 
 
+def test_noter_la_recette(monkeypatch):
+    at = _generate(_open(monkeypatch, "meal_on_demand.py"))
+    recipe_id = at.session_state[state.CURRENT_RECIPE]
+    at.feedback(key=f"fw-rating-{recipe_id}").set_value(3).run()  # 4 étoiles
+    backend = at.session_state[state.MOCK_BACKEND]
+    stored = next(
+        r for rs in backend._recipes.values() for r in rs.values() if r["id"] == recipe_id
+    )
+    assert stored["rating"] == 4
+
+
+def test_lot_disparu_signale(monkeypatch):
+    at = _open(monkeypatch, "meal_on_demand.py")
+    _button(at, "Ouvrir").click().run()
+    at.switch_page("views/recipe.py").run()
+    _remove_lot(at, "Œufs")
+    at.run()
+    assert any("Retiré de l'inventaire" in plain(w.value) for w in at.warning)
+    assert _button(at, "J'ai préparé ce repas").disabled
+
+
 def test_pas_cette_fois_ecarte_la_recette(monkeypatch):
     at = _generate(_open(monkeypatch, "meal_on_demand.py"))
     _button(at, "Pas cette fois").click().run()
@@ -120,11 +182,22 @@ def test_pas_cette_fois_ecarte_la_recette(monkeypatch):
     assert not any(b.label == "J'ai préparé ce repas" for b in at.button)
 
 
+def _remove_lot(at, name: str) -> None:
+    """Supprime un lot directement dans le backend simulé (comme une autre recette)."""
+    backend = at.session_state[state.MOCK_BACKEND]
+    for lots in backend._items.values():
+        for lot_id, lot in list(lots.items()):
+            if lot["name"] == name:
+                del lots[lot_id]
+
+
 def test_manquants_de_la_recette_ajoutes_une_seule_fois(monkeypatch):
     at = _open(monkeypatch, "meal_on_demand.py")
-    _button(at, "Ouvrir").click().run()  # « Omelette aux épinards », ciboulette absente
+    _button(at, "Ouvrir").click().run()  # « Omelette aux épinards »
     at.switch_page("views/recipe.py").run()
-    assert any("Pas en stock" in t for t in _texts(at))
+    assert not any(b.label == "Ajouter les manquants à la liste" for b in at.button)
+    _remove_lot(at, "Œufs")  # obligatoire disparu : à racheter
+    at.run()
     _button(at, "Ajouter les manquants à la liste").click().run()
     assert any("1 article(s) ajouté(s)" in plain(s.value) for s in at.success)
     _button(at, "Ajouter les manquants à la liste").click().run()
@@ -139,7 +212,7 @@ def test_vrai_backend_generation_puis_preparation(monkeypatch):
     at = _open(monkeypatch, "meal_on_demand.py", url=LIVE_URL)
     _generate(at)
     assert at.title and at.title[0].value
-    assert any("Comment l'IA a produit cette réponse" in e.label for e in at.expander)
+    assert any("vérifiée par FridgeWise" in plain(c.value) for c in at.caption)
     consume = _button(at, "J'ai préparé ce repas")
     if not consume.disabled:
         consume.click().run()
