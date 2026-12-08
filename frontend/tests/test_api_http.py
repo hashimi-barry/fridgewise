@@ -281,3 +281,32 @@ def test_plat_cible_incomplet():
     result = api.target_dish(TargetRequest(dish="  Pâtes à la crème  "))
     assert json.loads(seen[0].content) == {"dish": "Pâtes à la crème"}
     assert not result.complete and result.shopping_list[0].name == "Crème"
+
+
+def test_suggestion_sans_type_de_repas_envoye():
+    api, _, seen = _api(
+        lambda r: httpx.Response(
+            201, json={"recipe": RECIPE, "meal_type": "diner", "generation": TRACE}
+        )
+    )
+    from fridgewise_ui.contracts import SuggestionRequest
+
+    result = api.suggest_recipe(SuggestionRequest())
+    assert result.meal_type == "diner"
+    assert seen[0].url.path == "/api/v1/recipes/suggestion"
+    assert json.loads(seen[0].content) == {}
+
+
+def test_note_envoyee_puis_effacee():
+    rated = {**RECIPE, "rating": 4, "rated_at": "2026-12-08T12:00:00Z",
+             "justification": "Les épinards expirent demain."}  # fmt: skip
+    api, _, seen = _api(lambda r: httpx.Response(200, json=rated))
+    from fridgewise_ui.contracts import RecipeRating
+
+    recipe = api.rate_recipe(RECIPE["id"], RecipeRating(rating=4))
+    assert recipe.rating == 4 and recipe.justification.startswith("Les épinards")
+    assert seen[0].method == "PUT"
+    assert seen[0].url.path == f"/api/v1/recipes/{RECIPE['id']}/rating"
+    assert json.loads(seen[0].content) == {"rating": 4}
+    api.rate_recipe(RECIPE["id"], RecipeRating(rating=None))
+    assert json.loads(seen[1].content) == {"rating": None}

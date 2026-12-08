@@ -137,8 +137,11 @@ def consumption_preview(recipe: Recipe) -> list[ConsumptionLine]:
 
 
 def has_shortage(recipe: Recipe) -> bool:
-    """Un ingrédient manque ou le stock ne suffit pas : on peut compléter la liste."""
-    return any(ingredient_state(i) != "ok" for i in recipe.ingredients)
+    """Un obligatoire manque ou son stock ne suffit pas : on peut compléter la liste.
+
+    Les facultatifs ne vont jamais sur la liste (``from-recipe`` les ignore).
+    """
+    return any(not i.optional and ingredient_state(i) != "ok" for i in recipe.ingredients)
 
 
 STATUS_LABELS: dict[str, tuple[str, str]] = {

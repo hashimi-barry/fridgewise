@@ -1,15 +1,18 @@
-"""Recettes (contrat, section 4).
+"""Recettes (contrat, section 4, et ``docs/generation-contrat-frontend.md``, section 2).
 
-Écarts en discussion avec l'équipe (non encore dans le contrat) : justification
-de la recette, ingrédients facultatifs avec substitut, note de 1 à 5. Ils
-seront ajoutés ici quand le contrat sera mis à jour.
+Justification écrite par le LLM, ingrédients facultatifs avec substitut, lot disparu
+depuis la création (``lot_removed``) et note de l'utilisateur (1 à 5).
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 
-from fridgewise_ui.contracts.common import RecipeStatus, ResponseModel, Unit
+from pydantic import Field
+
+from fridgewise_ui.contracts.common import RecipeStatus, RequestModel, ResponseModel, Unit
+
+MIN_RATING, MAX_RATING = 1, 5
 
 
 class RecipeIngredient(ResponseModel):
@@ -20,7 +23,10 @@ class RecipeIngredient(ResponseModel):
     unit: Unit
     inventory_item_id: str | None
     is_missing: bool
+    lot_removed: bool = False
     available_quantity: float | None
+    optional: bool = False
+    substitute: str | None = None
 
 
 class Recipe(ResponseModel):
@@ -32,6 +38,9 @@ class Recipe(ResponseModel):
     status: RecipeStatus
     created_at: datetime
     consumed_at: datetime | None
+    justification: str | None = None
+    rating: int | None = None
+    rated_at: datetime | None = None
     ingredients: list[RecipeIngredient]
     missing_count: int
     can_consume: bool
@@ -46,3 +55,9 @@ class RecipeSummary(ResponseModel):
     consumed_at: datetime | None
     ingredient_count: int
     missing_count: int
+
+
+class RecipeRating(RequestModel):
+    """Corps de ``PUT /recipes/{id}/rating`` ; ``None`` efface la note."""
+
+    rating: int | None = Field(ge=MIN_RATING, le=MAX_RATING)

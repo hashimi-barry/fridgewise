@@ -38,11 +38,13 @@ from fridgewise_ui.contracts import (
     ProfileUpdate,
     PurchaseRequest,
     Recipe,
+    RecipeRating,
     RecipeSummary,
     ShoppingItem,
     ShoppingItemCreate,
     ShoppingItemUpdate,
     SignUpRequest,
+    SuggestionRequest,
     TargetRequest,
     TargetResponse,
 )
@@ -264,6 +266,14 @@ class HttpApi:
     def target_dish(self, request: TargetRequest) -> TargetResponse:
         data = self._request("POST", f"{API}/recipes/target", json=request.payload())
         return _parse(TargetResponse, data)
+
+    def suggest_recipe(self, request: SuggestionRequest) -> GenerateResponse:
+        data = self._request("POST", f"{API}/recipes/suggestion", json=request.payload())
+        return _parse(GenerateResponse, data)
+
+    def rate_recipe(self, recipe_id: str, rating: RecipeRating) -> Recipe:
+        path = f"{API}/recipes/{_id(recipe_id)}/rating"
+        return _parse(Recipe, self._request("PUT", path, json=rating.model_dump()))
 
     # --- Liste d'épicerie ------------------------------------------------------------------
 

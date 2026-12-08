@@ -14,6 +14,7 @@ from fridgewise_ui.contracts import (
     LoginRequest,
     ProfileUpdate,
     PurchaseRequest,
+    RecipeRating,
     ShoppingItemCreate,
     SignUpRequest,
 )
@@ -140,11 +141,56 @@ def test_liste_epicerie_fusion_et_achat(api):
 
 def test_manquants_d_une_recette_ajoutes_une_seule_fois(api):
     recipe = api.list_recipes(status="proposed")[0]
+    eggs = next(i for i in api.get_recipe(recipe.id).ingredients if i.name == "Œufs")
+    api.delete_item(eggs.inventory_item_id)  # lot disparu : obligatoire à racheter
     result = api.add_missing_from_recipe(recipe.id)
-    assert [i.name for i in result.items] == ["Ciboulette"]
+    assert [i.name for i in result.items] == ["Œufs"]  # jamais la ciboulette facultative
     with pytest.raises(ApiError) as exc:
         api.add_missing_from_recipe(recipe.id)
     assert exc.value.code == "already_added"
+
+
+def test_lot_disparu_bloque_la_preparation(api):
+    recipe = api.list_recipes(status="proposed")[0]
+    eggs = next(i for i in api.get_recipe(recipe.id).ingredients if i.name == "Œufs")
+    api.delete_item(eggs.inventory_item_id)
+    after = api.get_recipe(recipe.id)
+    removed = next(i for i in after.ingredients if i.name == "Œufs")
+    assert removed.is_missing and removed.lot_removed
+    assert not after.can_consume
+    chives = next(i for i in after.ingredients if i.name == "Ciboulette")
+    assert chives.optional and chives.substitute and not chives.lot_removed
+
+
+def test_note_de_1_a_5_puis_effacee(api):
+    recipe = api.list_recipes(status="proposed")[0]
+    rated = api.rate_recipe(recipe.id, RecipeRating(rating=4))
+    assert rated.rating == 4 and rated.rated_at is not None
+    cleared = api.rate_recipe(recipe.id, RecipeRating(rating=None))
+    assert cleared.rating is None and cleared.rated_at is None
+    api.discard_recipe(recipe.id)
+    with pytest.raises(ApiError) as exc:
+        api.rate_recipe(recipe.id, RecipeRating(rating=5))
+    assert exc.value.code == "conflict"
+
+
+def test_suggestion_deduit_le_type_de_repas(api):
+    from fridgewise_ui.contracts import SuggestionRequest
+
+    result = api.suggest_recipe(SuggestionRequest())
+    assert result.meal_type in {"dejeuner", "diner", "souper", "collation"}
+    assert result.recipe.status == "proposed" and result.recipe.justification
+
+
+def test_inventaire_sans_aliment_utilisable(api):
+    from fridgewise_ui.contracts import GenerateRequest
+
+    for item in api.list_inventory():
+        if item.expiry_status != "expired":
+            api.delete_item(item.id)
+    with pytest.raises(ApiError) as exc:
+        api.generate_recipe(GenerateRequest())
+    assert exc.value.code == "empty_inventory"
 
 
 def test_extraction_simulee_signale_une_ligne_douteuse(api):
@@ -177,13 +223,23 @@ def test_generation_respecte_les_exclusions(api):
     assert all("pinard" not in n for n in names)
 
 
-def test_generation_impossible_sans_inventaire():
+def test_nouveau_compte_inventaire_vide():
     from fridgewise_ui.contracts import GenerateRequest
 
     mock = MockApi(MemoryStore(None), today=TODAY)
     mock.signup(SignUpRequest(email="vide@test.ca", password="motdepasse1"))
     with pytest.raises(ApiError) as exc:
         mock.generate_recipe(GenerateRequest())
+    assert exc.value.code == "empty_inventory"
+
+
+def test_exclusions_qui_retirent_tout_le_stock(api):
+    from fridgewise_ui.contracts import GenerateRequest
+
+    names = [i.name for i in api.list_inventory()]
+    api.update_profile(ProfileUpdate(excluded_ingredients=[n[:30] for n in names][:20]))
+    with pytest.raises(ApiError) as exc:
+        api.generate_recipe(GenerateRequest())
     assert exc.value.code == "generation_failed"
 
 

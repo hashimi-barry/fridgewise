@@ -19,6 +19,7 @@ from fridgewise_ui.contracts.common import (
 class CategoryOption(ResponseModel):
     value: Category
     label: str
+    shelf_life_days: int | None = None  # durée proposée ; null quand elle est trop variable
 
 
 class InventoryItem(ResponseModel):

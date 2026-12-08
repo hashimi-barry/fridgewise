@@ -120,11 +120,22 @@ def test_pas_cette_fois_ecarte_la_recette(monkeypatch):
     assert not any(b.label == "J'ai préparé ce repas" for b in at.button)
 
 
+def _remove_lot(at, name: str) -> None:
+    """Supprime un lot directement dans le backend simulé (comme une autre recette)."""
+    backend = at.session_state[state.MOCK_BACKEND]
+    for lots in backend._items.values():
+        for lot_id, lot in list(lots.items()):
+            if lot["name"] == name:
+                del lots[lot_id]
+
+
 def test_manquants_de_la_recette_ajoutes_une_seule_fois(monkeypatch):
     at = _open(monkeypatch, "meal_on_demand.py")
-    _button(at, "Ouvrir").click().run()  # « Omelette aux épinards », ciboulette absente
+    _button(at, "Ouvrir").click().run()  # « Omelette aux épinards »
     at.switch_page("views/recipe.py").run()
-    assert any("Pas en stock" in t for t in _texts(at))
+    assert not any(b.label == "Ajouter les manquants à la liste" for b in at.button)
+    _remove_lot(at, "Œufs")  # obligatoire disparu : à racheter
+    at.run()
     _button(at, "Ajouter les manquants à la liste").click().run()
     assert any("1 article(s) ajouté(s)" in plain(s.value) for s in at.success)
     _button(at, "Ajouter les manquants à la liste").click().run()
