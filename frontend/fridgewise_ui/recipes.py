@@ -28,6 +28,8 @@ MEAL_LABELS: dict[str, str] = {
     "collation": "Collation",
 }
 
+ANY_MEAL = "peu_importe"  # type de repas non envoyé au backend
+
 # Temps disponible proposé à l'écran ; « Sans limite » laisse s'appliquer le profil.
 NO_LIMIT = "Sans limite"
 TIME_CHOICES: dict[str, int | None] = {
@@ -49,6 +51,11 @@ _HINTS: dict[str, str] = {
         "La réponse a pris trop de temps. La recette a peut-être quand même été enregistrée : "
         "vérifiez « Recettes proposées » dans Repas sur demande avant de relancer."
     ),
+    "network_error": (
+        "La connexion a été coupée. La recette a peut-être quand même été enregistrée : "
+        "vérifiez « Recettes proposées » dans Repas sur demande avant de relancer."
+    ),
+    "empty_inventory": "Ajoutez quelques aliments non périmés, puis relancez.",
     "invalid_recipe": "Votre inventaire a changé pendant la génération. Relancez la demande.",
 }
 
@@ -76,7 +83,7 @@ def build_target(dish: str, minutes: int | None) -> TargetRequest:
 
 # --- Recette ------------------------------------------------------------------------
 
-IngredientState = Literal["ok", "short", "missing"]
+IngredientState = Literal["ok", "short", "missing", "removed"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +92,8 @@ class IngredientLine:
     amount: str
     state: IngredientState
     detail: str
+    optional: bool = False
+    substitute: str | None = None
 
 
 def _amount(quantity: float | None, unit: str | None) -> str:
@@ -94,6 +103,8 @@ def _amount(quantity: float | None, unit: str | None) -> str:
 
 
 def ingredient_state(ingredient: RecipeIngredient) -> IngredientState:
+    if ingredient.lot_removed:
+        return "removed"
     if ingredient.is_missing or ingredient.available_quantity is None:
         return "missing"
     if ingredient.available_quantity < ingredient.quantity:
@@ -106,12 +117,23 @@ def ingredient_lines(recipe: Recipe) -> list[IngredientLine]:
     lines = []
     for ing in sorted(recipe.ingredients, key=lambda i: i.position):
         state = ingredient_state(ing)
-        if state == "missing":
+        if state == "removed":
+            detail = "Retiré de l'inventaire depuis la création de la recette"
+        elif state == "missing":
             detail = "Pas en stock"
         else:
             stock = _amount(ing.available_quantity, ing.unit)
             detail = f"En stock : {stock}" if state == "ok" else f"Seulement {stock} en stock"
-        lines.append(IngredientLine(ing.name, _amount(ing.quantity, ing.unit), state, detail))
+        lines.append(
+            IngredientLine(
+                ing.name,
+                _amount(ing.quantity, ing.unit),
+                state,
+                detail,
+                optional=ing.optional,
+                substitute=ing.substitute,
+            )
+        )
     return lines
 
 
@@ -126,7 +148,7 @@ def consumption_preview(recipe: Recipe) -> list[ConsumptionLine]:
     """Ce que « J'ai préparé ce repas » retirera de l'inventaire, avant confirmation."""
     preview = []
     for ing in sorted(recipe.ingredients, key=lambda i: i.position):
-        if ingredient_state(ing) == "missing":
+        if ingredient_state(ing) in {"missing", "removed"}:
             continue
         left = max((ing.available_quantity or 0) - ing.quantity, 0)
         remaining = f"reste {format_quantity(left, ing.unit)}" if left > 0 else "épuisé"
@@ -134,6 +156,11 @@ def consumption_preview(recipe: Recipe) -> list[ConsumptionLine]:
             ConsumptionLine(ing.name, format_quantity(ing.quantity, ing.unit), remaining)
         )
     return preview
+
+
+def removed_lots(recipe: Recipe) -> list[str]:
+    """Ingrédients dont le lot a disparu depuis la création (recette non consommable)."""
+    return [i.name for i in recipe.ingredients if i.lot_removed]
 
 
 def has_shortage(recipe: Recipe) -> bool:
@@ -151,30 +178,15 @@ STATUS_LABELS: dict[str, tuple[str, str]] = {
 }
 
 
-# --- Trace de génération -------------------------------------------------------------
+# --- Origine de la génération -------------------------------------------------------------
 
 
-def trace_summary(info: GenerationInfo) -> str:
-    count = len(info.attempts)
-    plural = "s" if count > 1 else ""
-    return (
-        f"{count} tentative{plural} · fournisseur « {info.provider} » "
-        f"· prompt {info.prompt_version}"
-    )
-
-
-def attempt_lines(info: GenerationInfo) -> list[str]:
-    """Une ligne par tentative : acceptée, ou refusée avec les erreurs du validateur."""
-    lines = []
-    for attempt in info.attempts:
-        if attempt.accepted:
-            lines.append(f"Tentative {attempt.attempt} : acceptée par le validateur")
-            continue
-        reasons = [str(e.get("message") or e.get("code") or "") for e in attempt.errors]
-        reasons = [r for r in reasons if r][:3]
-        suffix = f" ({' ; '.join(reasons)})" if reasons else ""
-        lines.append(f"Tentative {attempt.attempt} : refusée{suffix}")
-    return lines
+def provider_label(info: GenerationInfo) -> str:
+    """« Générée par claude-haiku-5-5 » ; « simulation » avec le LLM de développement."""
+    if info.provider in {"fake", "mock"}:
+        return "Mode simulation : réponse du LLM de développement, vérifiée par FridgeWise."
+    model = info.provider.split("/", 1)[-1]
+    return f"Générée par {model}, puis vérifiée par FridgeWise (inventaire et profil)."
 
 
 # --- Plat ciblé -----------------------------------------------------------------------

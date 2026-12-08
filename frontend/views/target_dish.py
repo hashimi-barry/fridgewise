@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from fridgewise_ui import state
 from fridgewise_ui.api import ApiError, get_api
 from fridgewise_ui.components import (
-    generation_trace,
+    generation_note,
     handle_api_error,
     page_header,
     show_api_error,
@@ -208,4 +208,4 @@ if result.shopping_list:
                 saved["added"] = True
                 st.rerun()
 
-generation_trace(result.generation)
+generation_note(result.generation)

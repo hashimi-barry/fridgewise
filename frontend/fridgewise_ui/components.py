@@ -21,7 +21,7 @@ from fridgewise_ui.design.tokens import (
     format_quantity,
 )
 from fridgewise_ui.navigation import get_spec
-from fridgewise_ui.recipes import attempt_lines, generation_hint, trace_summary
+from fridgewise_ui.recipes import generation_hint, provider_label
 from fridgewise_ui.text import escape_md
 
 _KEY_SAFE = re.compile(r"[^a-zA-Z0-9_-]")
@@ -191,26 +191,26 @@ def handle_api_error(error) -> None:
 
 
 def show_generation_error(error) -> None:
-    """Erreur d'une génération : message du backend, puis un conseil selon le code.
+    """Erreur d'une génération : message du backend, conseil selon le code, lien utile.
 
-    Jamais de nouvel essai automatique : l'utilisateur relance lui-même.
+    Jamais « Réessayer dans un instant » (F9) : après un délai dépassé ou une coupure,
+    le backend a pu enregistrer une recette, et un nouvel essai en créerait une autre.
     """
-    handle_api_error(error)
+    if error.requires_login:
+        handle_api_error(error)
+        return
+    st.error(escape_md(error.message), icon=":material/error:")
     hint = generation_hint(error.code)
     if hint:
         st.caption(f":material/lightbulb: {escape_md(hint)}")
+    if error.code in {"empty_inventory", "generation_failed"}:
+        st.page_link("views/inventory.py", label="Voir mon inventaire",
+                     icon=":material/inventory_2:")  # fmt: skip
 
 
-def generation_trace(info) -> None:
-    """Volet repliable : comment le LLM a produit la réponse (démo, livrable 7)."""
-    with st.expander("Comment l'IA a produit cette réponse", icon=":material/insights:"):
-        st.caption(escape_md(trace_summary(info)))
-        for line in attempt_lines(info):
-            st.markdown(f"- {escape_md(line)}")
-        st.caption(
-            "Le LLM propose, le logiciel vérifie : chaque tentative passe par le "
-            "validateur du backend avant d'être acceptée."
-        )
+def generation_note(info) -> None:
+    """Origine de la réponse, sans la trace des tentatives (technique, contrat §1)."""
+    st.caption(f":material/smart_toy: {escape_md(provider_label(info))}")
 
 
 _FLASH_ICONS = {

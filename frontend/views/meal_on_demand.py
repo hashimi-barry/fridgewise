@@ -21,7 +21,14 @@ from fridgewise_ui.components import (
     show_generation_error,
 )
 from fridgewise_ui.dashboard import meal_moment
-from fridgewise_ui.recipes import MEAL_LABELS, NO_LIMIT, STATUS_LABELS, TIME_CHOICES, build_generate
+from fridgewise_ui.recipes import (
+    ANY_MEAL,
+    MEAL_LABELS,
+    NO_LIMIT,
+    STATUS_LABELS,
+    TIME_CHOICES,
+    build_generate,
+)
 from fridgewise_ui.text import escape_md
 
 
@@ -59,9 +66,9 @@ urgent = [i.name for i in inventory if i.expiry_status == "expiring_soon"][:3]
 with st.container(border=True, key="fw-card-generate"):
     meal = st.segmented_control(
         "Type de repas",
-        list(MEAL_LABELS),
+        [*MEAL_LABELS, ANY_MEAL],
         default=meal_moment(_local_now()).value,
-        format_func=MEAL_LABELS.get,
+        format_func=lambda value: MEAL_LABELS.get(value, "Peu importe"),
         required=True,
         key="fw-meal-type",
     )
@@ -92,7 +99,9 @@ with st.container(border=True, key="fw-card-generate"):
     )
 
 if generate:
-    request = build_generate(meal, TIME_CHOICES.get(time_label or NO_LIMIT))
+    request = build_generate(
+        None if meal == ANY_MEAL else meal, TIME_CHOICES.get(time_label or NO_LIMIT)
+    )
     with st.status("Le chef consulte votre inventaire…", expanded=False) as status:
         try:
             result = api.generate_recipe(request)

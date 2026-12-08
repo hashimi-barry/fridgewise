@@ -1,12 +1,11 @@
-"""Écran : Recette (``GET /recipes/{id}``, ``/consume``, ``/discard``).
+"""Écran : Recette (``GET /recipes/{id}``, ``/consume``, ``/discard``, ``/rating``).
 
-Ingrédients avec le stock disponible, étapes à cocher, « J'ai préparé ce repas »
-(récapitulatif des retraits avant confirmation), « Pas cette fois » et ajout des
-manquants à la liste d'épicerie. Le bouton de préparation suit ``can_consume``,
-calculé par le backend.
-
-En attente du backend (points B1 à B3) : justification de la recette, statut
-obligatoire / facultatif des ingrédients et note de 1 à 5.
+« Pourquoi cette recette ? » (justification du LLM), ingrédients avec le stock
+disponible, facultatifs avec leur substitut, lot disparu depuis la création,
+étapes à cocher, « J'ai préparé ce repas » (récapitulatif des retraits avant
+confirmation), « Pas cette fois », ajout des obligatoires manquants à la liste
+et note de 1 à 5. Le bouton de préparation suit ``can_consume``, calculé par le
+backend ; la recette est toujours rechargée (le stock a pu changer).
 """
 
 from __future__ import annotations
@@ -17,16 +16,17 @@ from fridgewise_ui import state
 from fridgewise_ui.api import ApiError, get_api
 from fridgewise_ui.components import (
     empty_state,
-    generation_trace,
+    generation_note,
     handle_api_error,
     show_api_error,
 )
-from fridgewise_ui.contracts import Recipe
+from fridgewise_ui.contracts import Recipe, RecipeRating
 from fridgewise_ui.recipes import (
     STATUS_LABELS,
     consumption_preview,
     has_shortage,
     ingredient_lines,
+    removed_lots,
 )
 from fridgewise_ui.text import escape_md
 
@@ -34,7 +34,9 @@ _STATE_ICONS = {
     "ok": ":green[:material/check_circle:]",
     "short": ":orange[:material/warning:]",
     "missing": ":red[:material/remove_shopping_cart:]",
+    "removed": ":red[:material/block:]",
 }
+_OPTIONAL_ICON = ":gray[:material/add_circle:]"
 
 
 # --- Actions (rappels) ---------------------------------------------------------------
@@ -67,7 +69,21 @@ def _add_missing(recipe: Recipe) -> None:
             _report(error)
     else:
         count = len(result.items)
-        state.set_flash("success", f"{count} article(s) ajouté(s) à la liste d'épicerie.")
+        if count:
+            state.set_flash("success", f"{count} article(s) ajouté(s) à la liste d'épicerie.")
+        else:
+            state.set_flash("info", "Rien à ajouter : il ne manque aucun ingrédient obligatoire.")
+
+
+def _rate(recipe: Recipe, key: str) -> None:
+    stars = st.session_state.get(key)  # 0 à 4, ou None si l'étoile est désélectionnée
+    rating = None if stars is None else stars + 1
+    try:
+        get_api().rate_recipe(recipe.id, RecipeRating(rating=rating))
+    except ApiError as error:
+        _report(error)
+    else:
+        state.set_flash("success", "Merci, note enregistrée." if rating else "Note effacée.")
 
 
 def _close_recipe() -> None:
@@ -167,16 +183,35 @@ if recipe.status == "consumed" and recipe.consumed_at:
 elif recipe.status == "discarded":
     st.info("Vous avez écarté cette recette.", icon=":material/info:")
 
+if recipe.justification:
+    with st.container(border=True, key="fw-card-why"):
+        st.markdown("**:material/psychology: Pourquoi cette recette ?**")
+        st.markdown(escape_md(recipe.justification))
+
+gone = removed_lots(recipe)
+if gone and recipe.status == "proposed":
+    st.warning(
+        f"Retiré de l'inventaire depuis la création : {escape_md(', '.join(gone))}. "
+        "La recette ne peut plus être préparée telle quelle.",
+        icon=":material/block:",
+    )
+
 left, right = st.columns(2, gap="medium")
 
 with left, st.container(border=True, key="fw-card-ingredients"):
     st.subheader("Ingrédients")
     for line in ingredient_lines(recipe):
         amount = f" — {escape_md(line.amount)}" if line.amount else ""
-        st.markdown(
-            f"{_STATE_ICONS[line.state]} **{escape_md(line.name)}**{amount}  \n"
-            f":gray[{escape_md(line.detail)}]"
+        icon = (
+            _OPTIONAL_ICON
+            if line.optional and line.state == "missing"
+            else _STATE_ICONS[line.state]
         )
+        tag = " :gray-badge[facultatif]" if line.optional else ""
+        detail = escape_md(line.detail)
+        if line.substitute:
+            detail += f" · ou : {escape_md(line.substitute)}"
+        st.markdown(f"{icon} **{escape_md(line.name)}**{amount}{tag}  \n:gray[{detail}]")
 
 with right, st.container(border=True, key="fw-card-steps"):
     st.subheader("Étapes")
@@ -217,13 +252,18 @@ if recipe.status == "proposed":
             "votre inventaire ou ajoutez les manquants à la liste."
         )
 
+if recipe.status in {"proposed", "consumed"}:
+    with st.container(border=True, key="fw-card-rating"):
+        st.markdown("**Votre avis sur cette recette**")
+        rating_key = f"fw-rating-{recipe.id}"
+        if rating_key not in st.session_state and recipe.rating:
+            st.session_state[rating_key] = recipe.rating - 1
+        st.feedback("stars", key=rating_key, on_change=_rate, args=(recipe, rating_key))
+        st.caption("Votre note aide à mesurer la qualité des recettes générées.")
+
 trace = st.session_state.get(state.RECIPE_TRACE)
 if trace and trace[0] == recipe.id:
-    generation_trace(trace[1])
-
-st.caption(
-    ":material/smart_toy: Recette générée par IA, vérifiée par FridgeWise contre votre "
-    "inventaire et votre profil. Vérifiez la cuisson et les allergènes."
-)
+    generation_note(trace[1])
+st.caption("Recette générée par IA : vérifiez la cuisson et les allergènes.")
 
 st.page_link("views/meal_on_demand.py", label="Autre recette", icon=":material/restaurant:")
