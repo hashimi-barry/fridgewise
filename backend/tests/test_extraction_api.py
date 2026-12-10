@@ -129,8 +129,9 @@ def test_default_dev_mode_returns_a_demo_receipt(monkeypatch):
     assert any(i["quantity"] is None for i in body["items"])  # un produit « à vérifier » pour l'écran 5
 
 
-def test_real_provider_not_configured_gives_502(monkeypatch):
+def test_real_provider_without_key_gives_502(monkeypatch):
     monkeypatch.setenv("VISION_PROVIDER", "real")  # variable de l'extraction depuis le 7 décembre
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")  # masque une éventuelle clé de backend/.env : aucun appel réel
     from app.services.llm.settings import get_llm_settings
     get_llm_settings.cache_clear()
     app = create_app(database=NoDatabase())

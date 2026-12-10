@@ -1,8 +1,7 @@
 """Client LLM réel : Claude (par défaut Claude Haiku 5.5) via le SDK officiel `anthropic`.
 
 Le SDK n'est importé qu'au premier appel de complete() : les tests et
-LLM_PROVIDER=fake fonctionnent sans lui. Il n'est pas encore dans requirements.txt
-(à ajouter par le membre 2, voir docs/generation.md).
+LLM_PROVIDER=fake fonctionnent sans lui (il est dans requirements.txt depuis le 2 décembre).
 
 Conversion de la conversation du module vers l'API Messages :
 - les messages `system` vont dans le paramètre `system=` (l'API n'en accepte pas en tête de `messages`) ;
@@ -104,7 +103,7 @@ class RealLLMClient:
         if self._client is None:
             if not self._api_key:
                 raise LLMUnavailableError("Clé absente : ajouter ANTHROPIC_API_KEY=... dans backend/.env")
-            anthropic = _import_sdk()
+            anthropic = import_sdk()
             self._client = anthropic.Anthropic(api_key=self._api_key, timeout=TIMEOUT_S, max_retries=MAX_RETRIES)
         return self._client
 
@@ -112,7 +111,6 @@ class RealLLMClient:
         self.last_usage = None
         system, conversation = to_anthropic_request(messages)
         client = self._sdk_client()
-        anthropic = _import_sdk()
 
         request: dict[str, Any] = {
             "model": self.model,
@@ -123,16 +121,7 @@ class RealLLMClient:
         if system:
             request["system"] = system
 
-        try:
-            response = client.messages.create(**request)
-        except anthropic.APITimeoutError as exc:
-            raise LLMUnavailableError(f"Délai dépassé ({TIMEOUT_S:.0f} s)") from exc
-        except anthropic.APIConnectionError as exc:
-            raise LLMUnavailableError("Connexion impossible à l'API Anthropic") from exc
-        except anthropic.APIStatusError as exc:
-            raise LLMUnavailableError(f"Erreur de l'API Anthropic (HTTP {exc.status_code}) : {_short(exc)}") from exc
-        except anthropic.APIError as exc:
-            raise LLMUnavailableError(f"Erreur de l'API Anthropic : {_short(exc)}") from exc
+        response = create_message(client, request)
 
         usage = getattr(response, "usage", None)
         if usage is not None:
@@ -141,7 +130,25 @@ class RealLLMClient:
         return read_response(response)
 
 
-def _import_sdk() -> Any:
+def create_message(client: Any, request: dict[str, Any], timeout_s: float = TIMEOUT_S) -> Any:
+    """Appel de l'API Messages ; toute erreur du SDK devient LLMUnavailableError.
+
+    Partagé avec le client de vision (app/services/extraction/vision.py).
+    """
+    anthropic = import_sdk()
+    try:
+        return client.messages.create(**request)
+    except anthropic.APITimeoutError as exc:
+        raise LLMUnavailableError(f"Délai dépassé ({timeout_s:.0f} s)") from exc
+    except anthropic.APIConnectionError as exc:
+        raise LLMUnavailableError("Connexion impossible à l'API Anthropic") from exc
+    except anthropic.APIStatusError as exc:
+        raise LLMUnavailableError(f"Erreur de l'API Anthropic (HTTP {exc.status_code}) : {_short(exc)}") from exc
+    except anthropic.APIError as exc:
+        raise LLMUnavailableError(f"Erreur de l'API Anthropic : {_short(exc)}") from exc
+
+
+def import_sdk() -> Any:
     try:
         import anthropic
     except ImportError as exc:  # SDK pas encore dans requirements.txt

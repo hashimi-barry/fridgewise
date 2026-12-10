@@ -147,8 +147,8 @@ ANTHROPIC_API_KEY=<votre clé>
   `.env.example`, le code, un commit ou une capture d'écran.
 - Chaque appel réel coûte de l'argent (environ 0,001 $ US par recette). Remettre `LLM_PROVIDER=fake` pour
   lancer les tests.
-- `VISION_PROVIDER=real` répond `502` tant que le client de vision réel (`RealVisionClient`) n'est pas branché
-  dans l'application. Le prompt d'extraction a déjà été évalué avec Claude Haiku 5.5 (voir plus bas).
+- `VISION_PROVIDER=real` envoie la photo à Claude (`LLM_MODEL`, avec la même clé), avec les réglages qui ont
+  servi à évaluer le prompt d'extraction (voir plus bas). Compter quelques secondes par photo.
 
 ## Tests
 
