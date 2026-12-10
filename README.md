@@ -6,7 +6,7 @@ FridgeWise tient l'inventaire de votre frigo à jour à partir de vos achats (sa
 repas réalisables avec ce stock, en utilisant d'abord ce qui expire bientôt. Le public visé : les étudiants,
 qui ont un budget serré et peu de temps, et toute personne qui cuisine au quotidien.
 
-Projet de session du cours **8IAR201 — Intelligence artificielle générative et ses applications** (UQAC,
+Projet de session du cours **8IAR201 - Intelligence artificielle générative et ses applications** (UQAC,
 automne 2026, professeur Pascal E. Fortin).
 
 ## Sommaire
