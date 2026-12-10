@@ -5,8 +5,8 @@ Variables lues dans l'environnement ou dans backend/.env :
                       | real (Claude, via le SDK anthropic : voir real.py)
     LLM_MODEL         = modèle appelé quand LLM_PROVIDER=real (défaut : claude-haiku-5-5)
     VISION_PROVIDER   = fake (défaut) | real : extraction des photos (/ai/extract), réglée à part
-                        pour que LLM_PROVIDER=real ne casse pas l'extraction tant que le client
-                        de vision réel n'est pas branché (membre 2, 7 décembre)
+                        de LLM_PROVIDER ; en real, Claude avec le même LLM_MODEL et la même clé
+                        (app/services/extraction/vision.py, RealVisionClient)
     ANTHROPIC_API_KEY = clé d'API Anthropic, uniquement dans backend/.env (ignoré par git),
                         jamais dans le code ni dans .env.example
 """
