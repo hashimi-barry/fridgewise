@@ -25,7 +25,7 @@ from fridgewise_ui.components import (
     stat_tile,
 )
 from fridgewise_ui.contracts import SuggestionRequest
-from fridgewise_ui.dashboard import greeting_name, meal_moment, priority_items
+from fridgewise_ui.dashboard import greeting_name, meal_moment, priority_items, unique_names
 from fridgewise_ui.inventory import summarize
 from fridgewise_ui.recipes import MEAL_LABELS
 from fridgewise_ui.shopping import split
@@ -126,7 +126,7 @@ with st.container(key="fw-header", gap="xxsmall"):
     st.caption("TABLEAU DE BORD")
     # espace insécable avant « ! » (typographie française : jamais seul en début de ligne)
     st.title(f"{moment.greeting}{', ' + escape_md(name) if name else ''}\u00a0!")
-    st.markdown(f":gray[C'est l'heure du {moment.label}.]")
+    st.markdown(f":gray[C'est l'heure {moment.phrase}.]")
 
 if not items:
     empty_state(
@@ -139,7 +139,7 @@ if not items:
 
 urgent = priority_items(items)
 
-suggestion_card([i.name for i in urgent[:3]])
+suggestion_card(unique_names(items))
 
 summary = summarize(items)
 stats = st.grid("auto", min_column_width=150, key="fw-grid-dashboard-stats")

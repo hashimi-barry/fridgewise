@@ -154,3 +154,94 @@ def test_vrai_backend_confirmation_enregistre_le_lot(live_at):
         next(b for b in live_at.button if (b.key or "").startswith("delete-ok")).click().run()
     live_at.text_input(key="fw-inv-query").input(tag).run()
     assert any("Aucun aliment" in i.value for i in live_at.info)
+
+
+# --- Doublons d'un même reçu ------------------------------------------------------------
+
+
+def _line(name, quantity, unit, category):
+    return {
+        "name": name,
+        "quantity": quantity,
+        "unit": unit,
+        "category": category,
+        "confidence": 0.9,
+    }
+
+
+def _with_duplicates(at) -> AppTest:
+    items = [
+        _line("Bananes", 6, "unit", "fruits"),
+        _line("Lait", 1, "l", "produits_laitiers"),
+        _line("banane", 2, "unit", "fruits"),
+        _line("Lait", 500, "ml", "produits_laitiers"),
+        _line("Pain", 1, "unit", "boulangerie"),
+    ]
+    at.session_state[state.PENDING_EXTRACTION] = ExtractionResult.model_validate({"items": items})
+    return at.switch_page("views/confirm_extraction.py").run()
+
+
+def test_doublons_signales_avec_apercu(at):
+    at = _with_duplicates(at)
+    assert not at.exception
+    text = " ".join(plain(m.value) for m in at.markdown) + " ".join(
+        plain(c.value) for c in at.caption
+    )
+    assert "2 produit(s) en double" in text
+    assert "Bananes : 2 lignes" in text and "Lait : 2 lignes" in text
+    assert at.data_editor(key=EDITOR).value.shape[0] == 5  # rien n'est fusionné sans clic
+
+
+def test_fusion_des_doublons_puis_enregistrement(at):
+    at = _with_duplicates(at)
+    _button(at, "Fusionner les doublons").click().run()
+    assert not at.exception
+    assert any("2 ligne(s) fusionnée(s)" in plain(s.value) for s in at.success)
+    frame = at.data_editor(key=f"{EDITOR}-1").value
+    assert list(frame["name"]) == ["Bananes", "Lait", "Pain"]
+    assert list(frame["quantity"]) == [8, 1500, 1] and list(frame["unit"]) == ["unit", "ml", "unit"]
+    assert not any("en double" in plain(m.value) for m in at.markdown)  # plus de doublon à signaler
+    _button(at, "Enregistrer 3").click().run()
+    assert any("3 produit(s) ajouté(s)" in plain(s.value) for s in at.success)
+
+
+def test_retirer_une_ligne_sans_la_supprimer(at):
+    at = _with_duplicates(at)
+    at.session_state[EDITOR] = {
+        "edited_rows": {4: {"remove": True}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    at.run()
+    assert any(b.label == "Enregistrer 4 produit(s)" for b in at.button)
+    _button(at, "Enregistrer 4").click().run()
+    assert any("4 produit(s) ajouté(s)" in plain(s.value) for s in at.success)
+
+
+def test_une_ligne_retiree_n_est_pas_un_doublon(at):
+    at = _with_duplicates(at)
+    at.session_state[EDITOR] = {
+        "edited_rows": {2: {"remove": True}, 3: {"remove": True}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    at.run()
+    assert not any("en double" in plain(m.value) for m in at.markdown)
+
+
+def test_grosse_photo_reduite_puis_analysee(at):
+    import io
+
+    from PIL import Image
+
+    side = 2300  # bruit : ~7 Mo en JPEG, donc au-dessus de la limite de 5 Mo du serveur
+    picture = Image.frombytes("RGB", (side, side), os.urandom(side * side * 3))
+    buffer = io.BytesIO()
+    picture.save(buffer, "JPEG", quality=95)
+    assert len(buffer.getvalue()) > 5 * 1024 * 1024
+    at.file_uploader(key="fw-add-upload").set_value(
+        ("grosse.jpg", buffer.getvalue(), "image/jpeg")
+    ).run()
+    _button(at, "Analyser l'image").click().run()
+    assert not at.exception and not at.error
+    assert shows(at, "Confirmer les produits")  # elle est passée au lieu d'être refusée

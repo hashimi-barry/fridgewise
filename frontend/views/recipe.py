@@ -56,6 +56,7 @@ def _discard(recipe: Recipe) -> None:
     except ApiError as error:
         _report(error)
     else:
+        state.forget_suggestion(recipe.id)
         state.set_flash("info", "Recette écartée. Elle reste dans votre historique.")
 
 
@@ -117,6 +118,7 @@ def _consume_dialog(recipe: Recipe) -> None:
         show_api_error(error)
         return
     state.close_dialog()
+    state.forget_suggestion(recipe.id)
     state.set_flash(
         "success", f"Bon appétit ! Inventaire mis à jour ({len(result.consumed)} aliment(s))."
     )

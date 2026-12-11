@@ -117,3 +117,19 @@ def test_date_modifiee_n_est_plus_estimee():
     update = build_update(item, name="Lait", category="legumes", quantity=200, unit="g",
                           expiry_date=None)  # fmt: skip
     assert update.payload() == {"expiry_date": None, "expiry_is_estimated": False}
+
+
+@pytest.mark.parametrize(
+    ("quantity", "portion", "unit", "expected"),
+    [
+        (17, 0.5, "unit", 9),  # pas 8,5 œufs
+        (17, 0.25, "unit", 13),
+        (2, 0.25, "unit", 1),  # on consomme toujours au moins une unité
+        (1, 0.5, "unit", 0.5),  # un seul pain peut rester entamé
+        (3, 1.0, "unit", 0),
+        (500, 0.5, "g", 250),  # les poids et volumes restent décimaux
+        (1.5, 0.5, "l", 0.75),
+    ],
+)
+def test_reste_entier_pour_les_produits_a_l_unite(quantity, portion, unit, expected):
+    assert remaining_after(quantity, portion, unit) == expected

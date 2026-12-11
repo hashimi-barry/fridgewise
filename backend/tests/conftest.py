@@ -129,3 +129,26 @@ def anon_client():
     """Client SANS surcharge d'authentification."""
     with TestClient(create_app(database=NoDatabase()), raise_server_exceptions=False) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _settings_isolated_from_dotenv(monkeypatch):
+    """Les tests ne lisent jamais backend/.env.
+
+    Ce fichier peut contenir LLM_PROVIDER=real et une vraie clé (essais à la main) : sans cette
+    isolation, des tests qui comptent sur les valeurs par défaut échouaient, et d'autres risquaient
+    d'appeler la vraie API (coût). Les variables d'environnement posées par un test restent prises
+    en compte ; seules celles de la machine et du fichier .env sont écartées.
+    """
+    from app.config import Settings, get_settings
+    from app.services.llm.settings import LLMSettings, get_llm_settings
+
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    monkeypatch.setitem(LLMSettings.model_config, "env_file", None)
+    for name in ("LLM_PROVIDER", "VISION_PROVIDER", "LLM_MODEL", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    get_settings.cache_clear()
+    get_llm_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+    get_llm_settings.cache_clear()

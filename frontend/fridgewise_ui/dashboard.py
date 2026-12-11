@@ -19,6 +19,11 @@ class MealMoment:
     label: str
     greeting: str
 
+    @property
+    def phrase(self) -> str:
+        """« du souper », mais « de la collation » : le mot est féminin."""
+        return "de la collation" if self.value == "collation" else f"du {self.label}"
+
 
 # (heure de début incluse, heure de fin exclue, moment)
 _SCHEDULE: tuple[tuple[int, int, MealMoment], ...] = (
@@ -42,6 +47,30 @@ def priority_items(items: Iterable[InventoryItem], limit: int = 5) -> list[Inven
     """Aliments expirés ou qui expirent bientôt, dans l'ordre du backend."""
     urgent = [i for i in items if i.expiry_status in {"expired", "expiring_soon"}]
     return urgent[:limit]
+
+
+def unique_names(
+    items: Iterable[InventoryItem],
+    *,
+    statuses: tuple[str, ...] = ("expiring_soon",),
+    limit: int = 3,
+) -> list[str]:
+    """Noms des aliments à utiliser d'abord, sans doublon (plusieurs lots du même produit).
+
+    Seuls les aliments qui périment bientôt comptent : un aliment périmé ne se cuisine pas,
+    et le générateur de recettes le refuse (règle 2 du prompt, validateur).
+    """
+    seen: set[str] = set()
+    names: list[str] = []
+    for item in items:
+        key = item.name.strip().casefold()
+        if item.expiry_status not in statuses or key in seen:
+            continue
+        seen.add(key)
+        names.append(item.name.strip())
+        if len(names) == limit:
+            break
+    return names
 
 
 def greeting_name(display_name: str | None, email: str | None) -> str:

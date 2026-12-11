@@ -12,7 +12,7 @@ import streamlit as st
 from fridgewise_ui import state
 from fridgewise_ui.api import ApiError, get_api
 from fridgewise_ui.components import handle_api_error, page_header, show_api_error
-from fridgewise_ui.extraction import check_image
+from fridgewise_ui.extraction import prepare_image
 
 page_header(
     "add_items.py",
@@ -30,14 +30,15 @@ source = st.segmented_control(
 with st.container(border=True, key="fw-card-capture"):
     st.caption(
         ":material/lightbulb: Reçu à plat, bien éclairé, sans reflet. "
-        "JPEG, PNG ou WebP, 5 Mo au maximum."
+        "JPEG, PNG, WebP ou HEIC (iPhone), 25 Mo au maximum : une photo de plus de 5 Mo "
+        "est réduite automatiquement avant l'envoi."
     )
     if source == "Prendre une photo":
         image = st.camera_input("Photo du reçu ou de l'emballage", key="fw-add-camera")
     else:
         image = st.file_uploader(
             "Image du reçu ou de l'emballage",
-            type=["jpg", "jpeg", "png", "webp"],
+            type=["jpg", "jpeg", "png", "webp", "heic", "heif"],
             key="fw-add-upload",
         )
 
@@ -57,14 +58,16 @@ st.page_link(
 
 if analyse and image is not None:
     data = image.getvalue()
-    check = check_image(data)
-    if check.error:
-        st.error(check.error, icon=":material/error:")
+    prepared = prepare_image(data)
+    if prepared.error:
+        st.error(prepared.error, icon=":material/error:")
         st.stop()
     with st.status("Analyse en cours…", expanded=True) as status:
+        if prepared.resized:
+            status.write("Photo adaptée (réduite ou convertie en JPEG) avant l'envoi…")
         status.write("Envoi de l'image…")
         try:
-            result = get_api().extract(data, check.mime)
+            result = get_api().extract(prepared.data, prepared.mime)
         except ApiError as error:
             if error.status in {404, 405}:
                 status.update(label="Service d'extraction pas encore disponible", state="error")

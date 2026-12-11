@@ -36,9 +36,39 @@ from fridgewise_ui.recipes import (
 )
 from fridgewise_ui.text import escape_md
 
+RECHECK = "fw-target-recheck-asked"
+
 
 def _reset() -> None:
     st.session_state[state.TARGET_RESULT] = None
+
+
+def _ask_recheck() -> None:
+    st.session_state[RECHECK] = True
+
+
+def _run(request) -> None:
+    """Interroge le backend et mémorise le résultat (ou l'erreur)."""
+    with st.status("Le chef vérifie votre inventaire…", expanded=False) as status:
+        try:
+            response = get_api().target_dish(request)
+        except ApiError as error:
+            status.update(label="Pas de réponse cette fois", state="error")
+            failure = error
+        else:
+            failure = None
+            status.update(label="Vérification terminée", state="complete")
+    if failure is not None:
+        _reset()
+        show_generation_error(failure)
+    else:
+        st.session_state[state.TARGET_RESULT] = {
+            "dish": request.dish,
+            "request": request,
+            "response": response,
+            "added": False,
+            "nonce": uuid.uuid4().hex,  # nouvelle sélection d'articles à chaque résultat
+        }
 
 
 def _lines(title: str, lines, *, icon: str, empty: str, key: str) -> None:
@@ -73,31 +103,17 @@ with st.form("fw-target-form", border=True):
         "Vérifier mes ingrédients", type="primary", icon=":material/search:", width="stretch"
     )
 
-if submitted:
+previous = st.session_state.get(state.TARGET_RESULT)
+if st.session_state.pop(RECHECK, False) and previous and previous.get("request"):
+    # « Revérifier » : même plat, inventaire d'aujourd'hui (après un achat, par exemple)
+    _run(previous["request"])
+elif submitted:
     try:
         request = build_target(dish, TIME_CHOICES.get(time_label or NO_LIMIT))
     except ValidationError:
         st.error("Indiquez le plat souhaité.", icon=":material/error:")
     else:
-        with st.status("Le chef vérifie votre inventaire…", expanded=False) as status:
-            try:
-                response = get_api().target_dish(request)
-            except ApiError as error:
-                status.update(label="Pas de réponse cette fois", state="error")
-                failure = error
-            else:
-                failure = None
-                status.update(label="Vérification terminée", state="complete")
-        if failure is not None:
-            _reset()
-            show_generation_error(failure)
-        else:
-            st.session_state[state.TARGET_RESULT] = {
-                "dish": request.dish,
-                "response": response,
-                "added": False,
-                "nonce": uuid.uuid4().hex,  # nouvelle sélection d'articles à chaque résultat
-            }
+        _run(request)
 
 saved = st.session_state.get(state.TARGET_RESULT)
 if not saved:
@@ -156,6 +172,10 @@ else:
         "Voir la recette", icon=":material/lock:", disabled=True, key="fw-target-open",
         help="Verrouillée tant qu'un ingrédient obligatoire manque.",
     )  # fmt: skip
+actions.button("Revérifier mon inventaire", icon=":material/sync:",
+               type="secondary" if saved["added"] else "tertiary",
+               on_click=_ask_recheck, key="fw-target-recheck",
+               help="Même plat, avec votre inventaire d'aujourd'hui.")  # fmt: skip
 actions.button("Nouvelle recherche", icon=":material/refresh:", type="tertiary",
                on_click=_reset, key="fw-target-reset")  # fmt: skip
 
@@ -200,6 +220,9 @@ if result.shopping_list and not saved["added"]:
 elif saved["added"]:
     with st.container(border=True, key="fw-card-target-shopping"):
         st.success("Ajouté à votre liste d'épicerie.", icon=":material/check:")
+        st.caption(
+            "Une fois acheté et rangé dans l'inventaire, cliquez sur « Revérifier mon inventaire »."
+        )
         st.page_link("views/shopping_list.py", label="Voir la liste",
                      icon=":material/arrow_forward:")  # fmt: skip
 

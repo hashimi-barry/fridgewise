@@ -58,6 +58,8 @@ def test_detail_peremption(days, estimated, expected):
     ("quantity", "unit", "expected"),
     [
         (1500, "g", "1,5 kg"),
+        (1260, "g", "1,26 kg"),  # pas arrondi à « 1,3 kg »
+        (1005, "g", "1 kg"),
         (750, "g", "750 g"),
         (2000, "ml", "2 l"),
         (3, "unit", "3 u."),
