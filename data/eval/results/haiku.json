@@ -1,0 +1,280 @@
+{
+  "label": "haiku",
+  "provider": "providers:anthropic_haiku",
+  "summary": {
+    "overall": {
+      "photos": 20,
+      "expected_items": 75,
+      "predicted_items": 75,
+      "name_accuracy": 0.9066666666666666,
+      "quantity_accuracy": 0.8666666666666667,
+      "unit_accuracy": 0.8666666666666667,
+      "date_accuracy": 0.84,
+      "invented_items": 7,
+      "missed_items": 7,
+      "precision": 0.9066666666666666
+    },
+    "by_kind": {
+      "emballage": {
+        "photos": 15,
+        "expected_items": 15,
+        "predicted_items": 15,
+        "name_accuracy": 0.7333333333333333,
+        "quantity_accuracy": 0.6666666666666666,
+        "unit_accuracy": 0.6666666666666666,
+        "date_accuracy": 0.4,
+        "invented_items": 4,
+        "missed_items": 4,
+        "precision": 0.7333333333333333
+      },
+      "recu": {
+        "photos": 5,
+        "expected_items": 60,
+        "predicted_items": 60,
+        "name_accuracy": 0.95,
+        "quantity_accuracy": 0.9166666666666666,
+        "unit_accuracy": 0.9166666666666666,
+        "date_accuracy": 0.95,
+        "invented_items": 3,
+        "missed_items": 3,
+        "precision": 0.95
+      }
+    },
+    "runs": 20,
+    "invalid_json_rate": 0.0,
+    "unavailable": 0,
+    "latency_mean_s": 4.455037266714498,
+    "latency_p95_s": 9.611463333014399,
+    "input_tokens": 93930,
+    "output_tokens": 18538,
+    "cost_usd": 0.018662
+  },
+  "photos": [
+    {
+      "photo": "recu_01.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [
+        "Mayonnaise"
+      ],
+      "invented": [
+        "SN Mayo 890 ml"
+      ],
+      "errors": [
+        "Œufs : quantity (attendu None, extrait 6.0)",
+        "Œufs : unit (attendu None, extrait unit)"
+      ]
+    },
+    {
+      "photo": "recu_02.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [
+        "Pain à la cannelle"
+      ],
+      "invented": [
+        "Pain cannelle (Coha)"
+      ],
+      "errors": []
+    },
+    {
+      "photo": "recu_03.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "recu_04.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": [
+        "Cheddar : quantity (attendu None, extrait 1.0)",
+        "Cheddar : unit (attendu None, extrait unit)"
+      ]
+    },
+    {
+      "photo": "recu_05.jpg",
+      "kind": "recu",
+      "status": "ok",
+      "detail": "",
+      "missed": [
+        "Fanta ananas"
+      ],
+      "invented": [
+        "Fanta canette ananas (FAN CAN PINPL)"
+      ],
+      "errors": []
+    },
+    {
+      "photo": "emballage_01.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [
+        "Lait 2 %"
+      ],
+      "invented": [
+        "Lait partiellement écrémé 2 % (Natrel, finement filtré)"
+      ],
+      "errors": []
+    },
+    {
+      "photo": "emballage_02.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_03.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_04.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": [
+        "Yogourt : quantity (attendu 1600.0, extrait 16.0)",
+        "Yogourt : unit (attendu g, extrait unit)",
+        "Yogourt : date (attendu 2026-12-29, extrait None)"
+      ]
+    },
+    {
+      "photo": "emballage_05.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_06.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": [
+        "Jus 100 % : date (attendu 2027-11-03, extrait None)"
+      ]
+    },
+    {
+      "photo": "emballage_07.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [
+        "Fromage cheddar"
+      ],
+      "invented": [
+        "No Name Cheddar doux (mild cheddar cheese)"
+      ],
+      "errors": []
+    },
+    {
+      "photo": "emballage_08.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [
+        "Riz jasmin"
+      ],
+      "invented": [
+        "Riz thaï au jasmin 100% (Jasmine Gold)"
+      ],
+      "errors": []
+    },
+    {
+      "photo": "emballage_09.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [
+        "Riz jasmin"
+      ],
+      "invented": [
+        "Riz thaï au jasmin 100 % (Thai Jasmine Rice)"
+      ],
+      "errors": []
+    },
+    {
+      "photo": "emballage_10.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_11.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": [
+        "Poulet entier : date (attendu 2026-12-05, extrait None)"
+      ]
+    },
+    {
+      "photo": "emballage_12.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_13.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": [
+        "Rôti de bas de palette : date (attendu 2026-12-05, extrait None)"
+      ]
+    },
+    {
+      "photo": "emballage_14.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": []
+    },
+    {
+      "photo": "emballage_15.jpg",
+      "kind": "emballage",
+      "status": "ok",
+      "detail": "",
+      "missed": [],
+      "invented": [],
+      "errors": [
+        "Bœuf haché : date (attendu 2026-12-04, extrait None)"
+      ]
+    }
+  ]
+}

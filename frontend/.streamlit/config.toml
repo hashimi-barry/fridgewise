@@ -1,0 +1,75 @@
+# Configuration Streamlit du frontend FridgeWise.
+# Aucun secret ici : l'URL du backend passera par une variable d'environnement (pièce 2).
+
+[server]
+# Taille maximale d'un fichier téléversé, en Mo, alignée sur /ai/extract (5 Mo).
+# Le backend revalide type et taille de toute façon.
+maxUploadSize = 5
+# Sert frontend/static/ sous app/static/ (polices auto-hébergées).
+enableStaticServing = true
+
+[browser]
+# Pas de télémétrie d'usage envoyée par le navigateur.
+gatherUsageStats = false
+
+[client]
+# Masque le menu développeur et la barre d'outils en production.
+toolbarMode = "minimal"
+
+# --- Système de design « Nuit gourmande » (8 décembre) ---------------------
+# Thème sombre unique, choisi par l'équipe pour la démonstration : il ne dépend
+# pas du réglage clair/sombre de la machine qui projette.
+# Contrastes vérifiés par tests/test_design.py (WCAG 2.2 AA : texte >= 4,5:1,
+# composants >= 3:1, libellé sombre des boutons citron >= 4,5:1).
+# Polices auto-hébergées (static/fonts, licence SIL OFL 1.1) : aucun appel à un
+# service tiers depuis le navigateur de l'utilisateur.
+
+[[theme.fontFaces]]
+family = "Manrope"
+url = "app/static/fonts/manrope-latin-wght-normal.woff2"
+weight = "200 800"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Sora"
+url = "app/static/fonts/sora-latin-wght-normal.woff2"
+weight = "100 800"
+style = "normal"
+
+[theme]
+base = "dark"
+font = "Manrope, system-ui, sans-serif"
+headingFont = "Sora, system-ui, sans-serif"
+headingFontWeights = [700, 700, 600]
+baseRadius = "0.875rem"
+buttonRadius = "0.875rem"
+showWidgetBorder = true
+showSidebarBorder = false
+# Citron : action principale. Libellé sombre imposé par styles.css (Streamlit
+# l'écrirait en blanc, illisible sur citron).
+primaryColor = "#B8F25B"
+backgroundColor = "#13111C"
+secondaryBackgroundColor = "#1D1A2B"
+textColor = "#F4F1FF"
+borderColor = "#3A3556"
+linkColor = "#B8F25B"
+codeBackgroundColor = "#1D1A2B"
+redColor = "#FF7B6B"
+orangeColor = "#FFC58F"
+yellowColor = "#FFE27A"
+greenColor = "#B8F25B"
+blueColor = "#8EC5FF"
+violetColor = "#A99BFF"
+grayColor = "#ABA5C4"
+redTextColor = "#FF7B6B"
+orangeTextColor = "#FFC58F"
+yellowTextColor = "#FFE27A"
+greenTextColor = "#B8F25B"
+blueTextColor = "#8EC5FF"
+violetTextColor = "#A99BFF"
+grayTextColor = "#ABA5C4"
+chartCategoricalColors = ["#B8F25B", "#A99BFF", "#FF9E7A", "#8EC5FF", "#FFE27A"]
+
+[theme.sidebar]
+backgroundColor = "#100E18"
+secondaryBackgroundColor = "#1D1A2B"

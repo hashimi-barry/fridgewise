@@ -1,0 +1,129 @@
+{
+  "_info": {
+    "date": "2026-12-05",
+    "quoi": "Premier appel réel à POST /api/v1/recipes/generate (corps {}), compte démo, une seule requête",
+    "modele": "claude-haiku-5-5",
+    "effort": "low",
+    "max_tokens": 4000,
+    "prompt_version": "v2",
+    "execution": "app FastAPI en mémoire (TestClient) sur la vraie base locale, LLM_PROVIDER=real pour ce seul processus",
+    "secrets": "aucun : ni clé d'API, ni jeton de connexion, ni mot de passe",
+    "stock_avant_appel": [
+      "Yogourt nature 750 g (expired)",
+      "Épinards 200 g (expired)",
+      "Lait 2 % 1000 ml (expired)",
+      "Poitrine de poulet 450 g (expired)",
+      "Poivron rouge 2 unit (expired)",
+      "Oeufs 6 unit (expiring_soon)",
+      "Fromage cheddar 250 g (ok)",
+      "Tomates en conserve 796 ml (ok)",
+      "Pâtes penne 500 g (unknown)",
+      "Riz basmati 900 g (unknown)"
+    ],
+    "cout_usd": "estimation d'après le tarif public (0,10 $ / 0,50 $ par million de jetons d'entrée / sortie), pas la facture"
+  },
+  "status": 201,
+  "elapsed_s": 19.63,
+  "response": {
+    "recipe": {
+      "id": "1293a2f6-b634-4b77-8c1e-0d5315bc6d56",
+      "title": "Oeufs pochés dans une sauce tomate au cheddar",
+      "servings": 2,
+      "prep_minutes": 20,
+      "instructions": [
+        "Dans une grande poêle antiadhésive, verse les tomates en conserve et laisse mijoter à feu moyen pendant 8 à 10 minutes, jusqu'à ce que la sauce épaississe légèrement.",
+        "Fais quatre creux dans la sauce à l'aide d'une cuillère.",
+        "Casse un oeuf dans chaque creux, couvre la poêle et laisse cuire à feu doux de 5 à 7 minutes, jusqu'à ce que les blancs soient pris et les jaunes encore coulants (ou plus cuits selon ta préférence).",
+        "Râpe le cheddar et parsème-le sur les oeufs. Couvre encore 1 minute, le temps que le fromage fonde.",
+        "Sers chaud, directement dans la poêle, en deux portions."
+      ],
+      "status": "proposed",
+      "created_at": "2026-12-05T17:13:04.624822Z",
+      "consumed_at": null,
+      "justification": "Les oeufs périment dans 3 jours : ils sont utilisés en priorité avec les tomates en conserve et le cheddar, qui se conservent bien. Les produits déjà périmés (yogourt, épinards, lait, poulet, poivron) sont écartés.",
+      "rating": null,
+      "rated_at": null,
+      "ingredients": [
+        {
+          "id": "db7e6d89-7314-49e3-a5a8-f19e4adb4097",
+          "position": 0,
+          "name": "Oeufs",
+          "quantity": 4.0,
+          "unit": "unit",
+          "inventory_item_id": "28f075eb-1fb5-4b00-b5bc-605f0da1829e",
+          "is_missing": false,
+          "lot_removed": false,
+          "available_quantity": 6.0,
+          "optional": false,
+          "substitute": null
+        },
+        {
+          "id": "17498c53-05af-41c5-aefa-e8c95cb50a41",
+          "position": 1,
+          "name": "Tomates en conserve",
+          "quantity": 400.0,
+          "unit": "ml",
+          "inventory_item_id": "e27a0455-b250-4e5d-ade4-f318af85f25c",
+          "is_missing": false,
+          "lot_removed": false,
+          "available_quantity": 796.0,
+          "optional": false,
+          "substitute": null
+        },
+        {
+          "id": "b18e2cc5-159a-4bb5-a623-db81b2034e6d",
+          "position": 2,
+          "name": "Fromage cheddar",
+          "quantity": 60.0,
+          "unit": "g",
+          "inventory_item_id": "e28c2ce0-4773-4ed0-9ad3-517f9344d8f6",
+          "is_missing": false,
+          "lot_removed": false,
+          "available_quantity": 250.0,
+          "optional": false,
+          "substitute": null
+        }
+      ],
+      "missing_count": 0,
+      "can_consume": true
+    },
+    "meal_type": null,
+    "generation": {
+      "provider": "anthropic/claude-haiku-5-5",
+      "prompt_version": "v2",
+      "attempts": [
+        {
+          "attempt": 1,
+          "raw_output": "{\"titre\": \"Oeufs pochés dans une sauce tomate au cheddar\", \"type_repas\": \"souper\", \"temps_min\": 20, \"ingredients\": [{\"item_id\": \"28f075eb-1fb5-4b00-b5bc-605f0da1829e\", \"nom\": \"Oeufs\", \"quantite\": 4, \"unite\": \"unit\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"e27a0455-b250-4e5d-ade4-f318af85f25c\", \"nom\": \"Tomates en conserve\", \"quantite\": 400, \"unite\": \"ml\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"e28c2ce0-4773-4ed0-9ad3-517f9344d8f6\", \"nom\": \"Fromage cheddar\", \"quantite\": 60, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}], \"etapes\": [\"Dans une grande poêle antiadhésive, verse les tomates en conserve et laisse mijoter à feu moyen pendant 8 à 10 minutes, jusqu'à ce que la sauce épaississe légèrement.\", \"Fais quatre creux dans la sauce à l'aide d'une cuillère.\", \"Casse un oeuf dans chaque creux, couvre la poêle et laisse cuire à feu doux de 5 à 7 minutes, jusqu'à ce que les blancs soient pris et les jaunes encore coulants (ou plus cuits selon ta préférence).\", \"Râpe le cheddar et parsème-le sur les oeufs. Couvre encore 1 minute, le temps que le fromage fonde.\", \"Sers chaud, directement dans la poêle, en deux portions.\"], \"justification\": \"Les oeufs périment dans 3 jours : ils sont utilisés en priorité avec les tomates en conserve et le cheddar, qui se conservent bien. Les produits déjà périmés (yogourt, épinards, lait, poulet, poivron) sont écartés.\"}",
+          "accepted": true,
+          "errors": []
+        }
+      ],
+      "log_id": "b529d0eb-7ee4-485f-9bca-e82114458e0d"
+    }
+  },
+  "journal": {
+    "id": "b529d0eb-7ee4-485f-9bca-e82114458e0d",
+    "mode": "generate",
+    "request": {},
+    "provider": "anthropic/claude-haiku-5-5",
+    "prompt_version": "v2",
+    "outcome": "accepted",
+    "recipe_id": "1293a2f6-b634-4b77-8c1e-0d5315bc6d56",
+    "final_errors": [],
+    "attempt_count": 1,
+    "cost_usd": 0.000925,
+    "created_at": "2026-12-05T17:13:04.710017Z",
+    "attempts": [
+      {
+        "attempt": 1,
+        "raw_output": "{\"titre\": \"Oeufs pochés dans une sauce tomate au cheddar\", \"type_repas\": \"souper\", \"temps_min\": 20, \"ingredients\": [{\"item_id\": \"28f075eb-1fb5-4b00-b5bc-605f0da1829e\", \"nom\": \"Oeufs\", \"quantite\": 4, \"unite\": \"unit\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"e27a0455-b250-4e5d-ade4-f318af85f25c\", \"nom\": \"Tomates en conserve\", \"quantite\": 400, \"unite\": \"ml\", \"statut\": \"disponible\", \"substitut\": null}, {\"item_id\": \"e28c2ce0-4773-4ed0-9ad3-517f9344d8f6\", \"nom\": \"Fromage cheddar\", \"quantite\": 60, \"unite\": \"g\", \"statut\": \"disponible\", \"substitut\": null}], \"etapes\": [\"Dans une grande poêle antiadhésive, verse les tomates en conserve et laisse mijoter à feu moyen pendant 8 à 10 minutes, jusqu'à ce que la sauce épaississe légèrement.\", \"Fais quatre creux dans la sauce à l'aide d'une cuillère.\", \"Casse un oeuf dans chaque creux, couvre la poêle et laisse cuire à feu doux de 5 à 7 minutes, jusqu'à ce que les blancs soient pris et les jaunes encore coulants (ou plus cuits selon ta préférence).\", \"Râpe le cheddar et parsème-le sur les oeufs. Couvre encore 1 minute, le temps que le fromage fonde.\", \"Sers chaud, directement dans la poêle, en deux portions.\"], \"justification\": \"Les oeufs périment dans 3 jours : ils sont utilisés en priorité avec les tomates en conserve et le cheddar, qui se conservent bien. Les produits déjà périmés (yogourt, épinards, lait, poulet, poivron) sont écartés.\"}",
+        "accepted": true,
+        "errors": [],
+        "input_tokens": 2668,
+        "output_tokens": 1317,
+        "cost_usd": 0.000925
+      }
+    ]
+  }
+}

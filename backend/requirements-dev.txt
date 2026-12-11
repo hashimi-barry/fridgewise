@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8
+# Requis par fastapi.testclient depuis Starlette 1.10 (sinon aucun test ne démarre)
+httpx2
