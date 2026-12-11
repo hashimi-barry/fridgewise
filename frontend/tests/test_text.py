@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import escape_md, spaced
 
 
 @pytest.mark.parametrize(
@@ -60,3 +60,19 @@ def test_liens_automatiques_casses():
     # Un caractère invisible encadre @, . et : pour empêcher la création de liens.
     assert "\u2060" in escape_md("www.pirate.test")
     assert "\u2060" in escape_md("a@b.ca")
+
+
+def test_aucun_point_median_ni_tiret_separateur_dans_l_interface():
+    # Choix de l'équipe : les informations sont séparées par un blanc, sans « · » ni « — ».
+    root = Path(__file__).resolve().parent.parent
+    offenders = []
+    for path in [*root.glob("fridgewise_ui/**/*.py"), *root.glob("views/*.py"), root / "app.py"]:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            code = line.split("#", 1)[0]
+            if any(mark in code for mark in ("·", "—", "–")):
+                offenders.append(f"{path.relative_to(root)}:{number}")
+    assert offenders == []
+
+
+def test_informations_espacees():
+    assert spaced(["Légumes", None, "demain", ""]) == "Légumes demain"

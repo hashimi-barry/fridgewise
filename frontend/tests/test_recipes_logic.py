@@ -115,7 +115,7 @@ TARGET = TargetResponse.model_validate(
 
 
 def test_lignes_et_articles_de_liste():
-    assert describe_line(TARGET.classification.missing_required[0]) == "Crème 35 % — 200 ml"
+    assert describe_line(TARGET.classification.missing_required[0]) == "Crème 35 %\u2003200 ml"
     items = [item.payload() for item in needs_to_items(TARGET.shopping_list)]
     assert items[0] == {"name": "Crème 35 %", "quantity": 200.0, "unit": "ml"}
     assert items[2] == {"name": "Sel"}  # unité inconnue : nom seul, rien d'inventé

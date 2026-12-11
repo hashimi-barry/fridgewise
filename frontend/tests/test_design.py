@@ -46,7 +46,7 @@ def test_statut_inconnu_ne_plante_pas(value):
         (-3, False, "depuis 3 jours"),
         (-1, False, "depuis hier"),
         (0, False, "aujourd'hui"),
-        (1, True, "demain · estimée"),
+        (1, True, "demain\u2003estimée"),
         (5, False, "dans 5 jours"),
     ],
 )
@@ -76,7 +76,7 @@ def test_format_quantite(quantity, unit, expected):
         ("expiring_soon", 1, (85, "1 j", "soon")),
         ("expiring_soon", 3, (45, "3 j", "soon")),
         ("ok", 7, (21, "7 j", "ok")),
-        ("ok", 365, (8, "99+ j", "ok")),
+        ("ok", 365, (8, "+99j", "ok")),
         ("unknown", None, (0, "?", "unknown")),
         (None, None, (0, "?", "unknown")),
     ],
@@ -185,7 +185,7 @@ def test_compteur_jamais_negatif():
 
 def test_anneau_porte_un_libelle_accessible():
     fragment = ring_html("expiring_soon", 1, True)
-    assert 'aria-label="Péremption : demain · estimée"' in fragment
+    assert 'aria-label="Péremption : demain\u2003estimée"' in fragment
     assert "fw-ring--soon" in fragment and 'style="--to: 85"' in fragment
     assert "<span>1 j</span>" in fragment
 

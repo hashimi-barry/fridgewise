@@ -30,7 +30,7 @@ from fridgewise_ui.inventory import summarize
 from fridgewise_ui.recipes import MEAL_LABELS
 from fridgewise_ui.shopping import split
 from fridgewise_ui.state import get_auth
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import escape_md, spaced
 
 DEFAULT_TZ = "America/Toronto"
 
@@ -89,7 +89,7 @@ def suggestion_card(urgent_names: list[str]) -> None:
             details = [f"{len(recipe.ingredients)} ingrédient(s)"]
             if recipe.prep_minutes:
                 details.insert(0, f"{recipe.prep_minutes} min")
-            st.caption(escape_md(" · ".join(details)))
+            st.caption(escape_md(spaced(details)))
         if error is not None:
             st.warning("Suggestion indisponible pour le moment.", icon=":material/cloud_off:")
             show_generation_error(error)

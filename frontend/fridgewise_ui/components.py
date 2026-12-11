@@ -24,7 +24,7 @@ from fridgewise_ui.design.tokens import (
 )
 from fridgewise_ui.navigation import get_spec
 from fridgewise_ui.recipes import generation_hint, provider_label
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import GAP, escape_md, spaced
 
 _KEY_SAFE = re.compile(r"[^a-zA-Z0-9_-]")
 
@@ -114,7 +114,7 @@ def food_card(
         if category:
             details.append(escape_md(category))
         details.append(f":material/event: {expiry_detail(days_until_expiry, expiry_is_estimated)}")
-        st.caption("  ·  ".join(details))
+        st.caption(spaced(details))
     return card
 
 
@@ -172,9 +172,9 @@ def connection_status() -> None:
     if label == "simulé":
         st.caption(":material/science: Backend simulé (données fictives)")
     elif _backend_reachable(label):
-        st.caption(f":green[:material/cloud_done:] Backend connecté · `{label}`")
+        st.caption(f":green[:material/cloud_done:] Backend connecté{GAP}`{label}`")
     else:
-        st.caption(f":red[:material/cloud_off:] Backend injoignable · `{label}`")
+        st.caption(f":red[:material/cloud_off:] Backend injoignable{GAP}`{label}`")
 
 
 def show_api_error(error) -> None:

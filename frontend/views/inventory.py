@@ -39,7 +39,7 @@ from fridgewise_ui.inventory import (
     remaining_after,
     summarize,
 )
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import GAP, escape_md
 
 MAX_EXPIRY = timedelta(days=5 * 365)  # limite du backend
 UNIT_VALUES = [value for _, value in UNIT_CHOICES]
@@ -153,7 +153,7 @@ def _edit_dialog(item: InventoryItem, categories: list[CategoryOption]) -> None:
 @st.dialog("J'en ai utilisé", icon=":material/restaurant:", on_dismiss=state.close_dialog)
 def _consume_dialog(item: InventoryItem) -> None:
     st.markdown(
-        f"**{escape_md(item.name)}** · en stock : {format_quantity(item.quantity, item.unit)}"
+        f"**{escape_md(item.name)}**{GAP}en stock : {format_quantity(item.quantity, item.unit)}"
     )
     portion_label = st.segmented_control(
         "Quelle part avez-vous utilisée ?",

@@ -22,7 +22,7 @@ def test_separation_a_acheter_et_panier():
 
 
 def test_description():
-    assert describe(_shop("Lait", quantity=1500, unit="ml")) == "Lait — 1,5 l"
+    assert describe(_shop("Lait", quantity=1500, unit="ml")) == "Lait\u20031,5 l"
     assert describe(_shop("Sel")) == "Sel"
 
 

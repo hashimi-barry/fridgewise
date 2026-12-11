@@ -7,6 +7,7 @@ from datetime import date
 
 from fridgewise_ui.contracts import PurchaseRequest, ShoppingItem, ShoppingItemCreate
 from fridgewise_ui.design.tokens import format_quantity
+from fridgewise_ui.text import GAP
 
 
 def split(items: Iterable[ShoppingItem]) -> tuple[list[ShoppingItem], list[ShoppingItem]]:
@@ -16,10 +17,10 @@ def split(items: Iterable[ShoppingItem]) -> tuple[list[ShoppingItem], list[Shopp
 
 
 def describe(item: ShoppingItem) -> str:
-    """« Lait — 1,5 l » ou « Sel » quand il n'y a pas de quantité."""
+    """« Lait  1,5 l » ou « Sel » quand il n'y a pas de quantité."""
     if item.quantity is None or item.unit is None:
         return item.name
-    return f"{item.name} — {format_quantity(item.quantity, item.unit)}"
+    return f"{item.name}{GAP}{format_quantity(item.quantity, item.unit)}"
 
 
 def build_item(name: str, quantity: float | None, unit: str | None) -> ShoppingItemCreate:

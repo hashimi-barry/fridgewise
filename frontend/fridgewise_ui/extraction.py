@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from fridgewise_ui.contracts import ExtractionResult, InventoryItemCreate
 from fridgewise_ui.contracts.common import CATEGORIES
 from fridgewise_ui.contracts.extraction import CONFIDENCE_REVIEW_THRESHOLD, ExtractedItem
+from fridgewise_ui.text import spaced
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # limite annoncée pour /ai/extract
 MAX_BATCH = 50  # limite de /inventory/batch
@@ -60,7 +61,7 @@ def review_note(item: ExtractedItem) -> str:
         reasons.append("quantité")
     if item.confidence is not None and item.confidence < CONFIDENCE_REVIEW_THRESHOLD:
         reasons.append("incertain")
-    return "⚠ " + " · ".join(reasons) if reasons else "✓"
+    return "⚠ " + spaced(reasons) if reasons else "✓"
 
 
 def proposed_date(

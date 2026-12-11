@@ -33,6 +33,16 @@ def escape_md(text: object) -> str:
     return _SPECIAL.sub(replace, str(text)).replace("\n", " ")
 
 
+# Séparateur visuel entre deux informations : un espace cadratin (U+2003), que le
+# navigateur ne réduit pas, à la place des points médians et des tirets.
+GAP = "\u2003"
+
+
+def spaced(parts) -> str:
+    """« Légumes  demain  estimée » : informations séparées par un simple blanc."""
+    return GAP.join(str(p) for p in parts if p)
+
+
 def strip_accents(text: str) -> str:
     """« Épinards » → « Epinards » (recherche insensible aux accents)."""
     decomposed = unicodedata.normalize("NFD", text)

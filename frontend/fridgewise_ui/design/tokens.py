@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from fridgewise_ui.text import GAP
+
 BadgeColor = Literal["red", "orange", "yellow", "blue", "green", "violet", "gray", "primary"]
 
 
@@ -39,7 +41,7 @@ def expiry_style(status: str | None) -> StatusStyle:
 
 
 def expiry_detail(days_until_expiry: int | None, estimated: bool) -> str:
-    """Phrase courte sous le badge, ex. « dans 2 jours · estimée »."""
+    """Phrase courte sous le badge, ex. « dans 2 jours  estimée »."""
     if days_until_expiry is None:
         text = "aucune date"
     elif days_until_expiry < -1:
@@ -52,7 +54,7 @@ def expiry_detail(days_until_expiry: int | None, estimated: bool) -> str:
         text = "demain"
     else:
         text = f"dans {days_until_expiry} jours"
-    return f"{text} · estimée" if estimated and days_until_expiry is not None else text
+    return f"{text}{GAP}estimée" if estimated and days_until_expiry is not None else text
 
 
 # --- Anneau de fraîcheur des cartes d'aliments ---------------------------------
@@ -85,7 +87,7 @@ def freshness(status: str | None, days_until_expiry: int | None) -> Freshness:
     percent = _URGENCY_BY_DAY.get(days_until_expiry, max(8, 45 - (days_until_expiry - 3) * 6))
     label = "Auj." if days_until_expiry == 0 else f"{min(days_until_expiry, 99)} j"
     if days_until_expiry > 99:
-        label = "99+ j"
+        label = "+99j"
     return Freshness(percent, label, tone)
 
 
