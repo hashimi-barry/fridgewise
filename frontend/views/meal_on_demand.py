@@ -20,7 +20,7 @@ from fridgewise_ui.components import (
     page_header,
     show_generation_error,
 )
-from fridgewise_ui.dashboard import meal_moment
+from fridgewise_ui.dashboard import meal_moment, unique_names
 from fridgewise_ui.recipes import (
     ANY_MEAL,
     MEAL_LABELS,
@@ -61,7 +61,7 @@ if not inventory:
     st.page_link("views/add_items.py", label="Ajouter des aliments", icon=":material/add_a_photo:")
     st.stop()
 
-urgent = [i.name for i in inventory if i.expiry_status == "expiring_soon"][:3]
+urgent = unique_names(inventory)
 
 with st.container(border=True, key="fw-card-generate"):
     meal = st.segmented_control(

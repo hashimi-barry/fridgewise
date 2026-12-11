@@ -133,3 +133,20 @@ def test_plat_complet_sans_bouton_facultatifs(monkeypatch):
     at = _ask(_open(monkeypatch, "target_dish.py"), "omelette")
     assert not any("facultatifs" in b.label for b in at.button)
     assert not at.get("pills")
+
+
+def test_reverifier_relance_le_meme_plat_sans_le_retaper(monkeypatch):
+    calls = []
+    original = MockApi.target_dish
+
+    def spy(self, request):
+        calls.append(request.dish)
+        return original(self, request)
+
+    monkeypatch.setattr(MockApi, "target_dish", spy)
+    at = _ask(_open(monkeypatch, "target_dish.py"), "Pâtes à la crème")
+    assert calls == ["Pâtes à la crème"]
+    _button(at, "Revérifier mon inventaire").click().run()
+    assert not at.exception
+    assert calls == ["Pâtes à la crème", "Pâtes à la crème"]
+    assert at.session_state[state.TARGET_RESULT]["dish"] == "Pâtes à la crème"

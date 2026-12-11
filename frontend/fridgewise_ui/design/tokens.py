@@ -109,5 +109,5 @@ def format_quantity(quantity: float, unit: str) -> str:
         value, label = quantity / 1000, "l"
     else:
         value, label = quantity, UNIT_LABELS.get(unit, unit)
-    number = f"{value:.1f}".rstrip("0").rstrip(".") if value % 1 else f"{int(value)}"
+    number = f"{value:.2f}".rstrip("0").rstrip(".") if value % 1 else f"{int(value)}"
     return f"{number.replace('.', ',')} {label}"

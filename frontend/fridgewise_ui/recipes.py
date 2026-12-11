@@ -116,6 +116,20 @@ def ingredient_lines(recipe: Recipe) -> list[IngredientLine]:
     """Ingrédients dans l'ordre de la recette, avec ce qu'il y a en stock."""
     lines = []
     for ing in sorted(recipe.ingredients, key=lambda i: i.position):
+        if recipe.status == "consumed":
+            # Recette déjà préparée : le stock d'aujourd'hui n'a plus de sens (le lot a pu être
+            # épuisé par la recette elle-même), on montre simplement ce qui a été utilisé.
+            lines.append(
+                IngredientLine(
+                    ing.name,
+                    _amount(ing.quantity, ing.unit),
+                    "ok",
+                    "Utilisé pour ce repas",
+                    optional=ing.optional,
+                    substitute=ing.substitute,
+                )
+            )
+            continue
         state = ingredient_state(ing)
         if state == "removed":
             detail = "Retiré de l'inventaire depuis la création de la recette"

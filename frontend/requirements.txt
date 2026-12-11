@@ -2,4 +2,6 @@
 # Streamlit publie environ toutes les deux semaines, on fixe la mineure testée.
 streamlit>=1.67,<1.68
 httpx>=0.28,<0.29
+pillow-heif>=0.18  # photos HEIC des iPhone, converties en JPEG
+pillow>=10  # réduction des grosses photos (déjà requis par Streamlit)
 pydantic[email]>=2.13,<3

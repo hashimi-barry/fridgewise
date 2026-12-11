@@ -6,6 +6,7 @@ fait que filtrer pour l'affichage et préparer les corps de requête.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
@@ -74,11 +75,18 @@ def filter_items(
     ]
 
 
-def remaining_after(quantity: float, portion: float) -> float:
-    """Quantité restante après avoir consommé ``portion`` (0 à 1) du lot."""
+def remaining_after(quantity: float, portion: float, unit: str | None = None) -> float:
+    """Quantité restante après avoir consommé ``portion`` (0 à 1) du lot.
+
+    Des produits comptés à l'unité (œufs, pommes) restent entiers : « la moitié » de 17 œufs
+    laisse 9 œufs, pas 8,5. Un produit unique (un pain) peut rester entamé (0,5).
+    """
     if not 0 < portion <= 1:
         raise ValueError("La part consommée doit être comprise entre 0 et 1.")
-    return max(0.0, round(quantity * (1 - portion), 2))
+    left = max(0.0, round(quantity * (1 - portion), 2))
+    if unit == "unit" and quantity >= 2 and left > 0:
+        left = float(min(math.ceil(left - 1e-9), math.ceil(quantity) - 1))
+    return left
 
 
 def build_create(

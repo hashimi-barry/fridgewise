@@ -119,3 +119,15 @@ def test_lignes_et_articles_de_liste():
     items = [item.payload() for item in needs_to_items(TARGET.shopping_list)]
     assert items[0] == {"name": "Crème 35 %", "quantity": 200.0, "unit": "ml"}
     assert items[2] == {"name": "Sel"}  # unité inconnue : nom seul, rien d'inventé
+
+
+def test_recette_preparee_ne_montre_pas_le_stock_d_aujourd_hui():
+    """Le lot épuisé par la recette elle-même ne doit pas apparaître « retiré » ou « manquant »."""
+    data = RECIPE.model_dump(mode="json")
+    data["status"] = "consumed"
+    data["consumed_at"] = "2026-12-10T12:00:00Z"
+    data["ingredients"][2]["lot_removed"] = True
+    data["ingredients"][3]["is_missing"] = True
+    lines = ingredient_lines(Recipe.model_validate(data))
+    assert {line.state for line in lines} == {"ok"}
+    assert {line.detail for line in lines} == {"Utilisé pour ce repas"}
