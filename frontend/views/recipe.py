@@ -28,7 +28,7 @@ from fridgewise_ui.recipes import (
     ingredient_lines,
     removed_lots,
 )
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import GAP, escape_md
 
 _STATE_ICONS = {
     "ok": ":green[:material/check_circle:]",
@@ -163,7 +163,7 @@ if opened and opened[0] == "consume":
         state.close_dialog()
 
 with st.container(key="fw-header", gap="xxsmall"):
-    st.caption("RECETTE · GÉNÉRÉE PAR IA")
+    st.caption(f"RECETTE{GAP}GÉNÉRÉE PAR IA")
     st.title(escape_md(recipe.title))
 
 meta = st.container(horizontal=True, gap="small", vertical_alignment="center")
@@ -201,7 +201,7 @@ left, right = st.columns(2, gap="medium")
 with left, st.container(border=True, key="fw-card-ingredients"):
     st.subheader("Ingrédients")
     for line in ingredient_lines(recipe):
-        amount = f" — {escape_md(line.amount)}" if line.amount else ""
+        amount = f"{GAP}{escape_md(line.amount)}" if line.amount else ""
         icon = (
             _OPTIONAL_ICON
             if line.optional and line.state == "missing"
@@ -210,7 +210,7 @@ with left, st.container(border=True, key="fw-card-ingredients"):
         tag = " :gray-badge[facultatif]" if line.optional else ""
         detail = escape_md(line.detail)
         if line.substitute:
-            detail += f" · ou : {escape_md(line.substitute)}"
+            detail += f"{GAP}ou : {escape_md(line.substitute)}"
         st.markdown(f"{icon} **{escape_md(line.name)}**{amount}{tag}  \n:gray[{detail}]")
 
 with right, st.container(border=True, key="fw-card-steps"):

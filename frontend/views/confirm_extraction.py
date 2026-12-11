@@ -79,14 +79,14 @@ edited = st.data_editor(
     key=EDITOR,
     num_rows="dynamic",
     hide_index=True,
-    placeholder="—",
+    placeholder="",
     width="stretch",
     column_config={
         "a_verifier": st.column_config.TextColumn(
             "À vérifier",
             disabled=True,
             width="small",
-            help="« quantité » : à compléter · « incertain » : lecture à confirmer",
+            help="« quantité » : à compléter, « incertain » : lecture à confirmer",
         ),
         "name": st.column_config.TextColumn("Produit", required=True, max_chars=120),
         "quantity": st.column_config.NumberColumn(

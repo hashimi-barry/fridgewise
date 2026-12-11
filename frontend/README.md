@@ -68,7 +68,7 @@ frontend/
 │   ├── api/               # get_api() : HttpApi (vrai backend) ou MockApi (simulé)
 │   ├── components.py      # composants d'interface réutilisables
 │   └── design/            # jetons, styles.css (animations), logo, application du thème
-├── static/fonts/          # Inter et Fraunces auto-hébergées (licence OFL)
+├── static/fonts/          # Sora et Manrope auto-hébergées (licence OFL)
 ├── tests/                 # pytest + streamlit.testing.v1.AppTest
 └── .streamlit/config.toml # configuration (aucun secret)
 ```

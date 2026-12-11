@@ -60,7 +60,7 @@ def test_lignes_a_verifier_en_premier():
     rows = to_rows(RESULT)
     assert [r["name"] for r in rows][0] == "Pain"
     assert rows[0]["a_verifier"].startswith("⚠")
-    assert rows[0]["a_verifier"] == "⚠ quantité · incertain"
+    assert rows[0]["a_verifier"] == "⚠ quantité\u2003incertain"
     assert count_to_review(rows) == 1
 
 

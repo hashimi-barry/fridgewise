@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from tests.conftest import login_demo
+from tests.conftest import login_demo, stats
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 SEED_COUNT = 8  # aliments du compte de démo simulé
@@ -35,9 +35,9 @@ def _button(at: AppTest, label: str, index: int = 0):
 
 def test_affiche_les_aliments_et_les_compteurs(at):
     assert len(_cards(at)) == SEED_COUNT
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics["En stock"] == str(SEED_COUNT)
-    assert metrics["Expirés"] == "1"
+    counts = stats(at)
+    assert counts["En stock"] == SEED_COUNT
+    assert counts["Expirés"] == 1
 
 
 def test_recherche(at):

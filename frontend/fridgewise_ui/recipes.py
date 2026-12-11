@@ -19,6 +19,7 @@ from fridgewise_ui.contracts import (
 from fridgewise_ui.contracts.common import UNITS
 from fridgewise_ui.design.tokens import format_quantity
 from fridgewise_ui.shopping import build_item
+from fridgewise_ui.text import GAP
 
 MEAL_LABELS: dict[str, str] = {
     "dejeuner": "Déjeuner",
@@ -192,14 +193,14 @@ def provider_label(info: GenerationInfo) -> str:
 
 
 def describe_line(line: TargetLine) -> str:
-    """« Crème 35 % — 200 ml » (sans quantité : le nom seul)."""
+    """« Crème 35 %  200 ml » (sans quantité : le nom seul)."""
     amount = _amount(line.quantity, line.unit)
-    return f"{line.name} — {amount}" if amount else line.name
+    return f"{line.name}{GAP}{amount}" if amount else line.name
 
 
 def describe_need(need: ShoppingNeed) -> str:
     amount = _amount(need.quantity, need.unit)
-    return f"{need.name} — {amount}" if amount else need.name
+    return f"{need.name}{GAP}{amount}" if amount else need.name
 
 
 def needs_to_items(needs: Iterable[ShoppingNeed]) -> list[ShoppingItemCreate]:

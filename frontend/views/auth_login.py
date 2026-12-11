@@ -14,7 +14,7 @@ from fridgewise_ui.auth import validate_login
 from fridgewise_ui.components import auth_hero, show_flash
 from fridgewise_ui.config import demo_mode
 from fridgewise_ui.contracts import LoginRequest
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import GAP, escape_md
 
 EMAIL, PASSWORD = "fw-login-email", "fw-login-password"
 
@@ -80,7 +80,7 @@ st.page_link(
 
 if demo_mode():
     st.divider()
-    st.caption("MODE DÉMO — local uniquement, compte demo@fridgewise.dev")
+    st.caption(f"MODE DÉMO{GAP}local uniquement, compte demo@fridgewise.dev")
     st.button(
         "Explorer en mode démo", icon=":material/visibility:", width="stretch", on_click=_demo
     )

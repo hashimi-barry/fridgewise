@@ -190,6 +190,18 @@ quand sa route de génération sera exposée.
 - **Critères de sortie :** une panne du service de génération n'empêche pas l'affichage du reste
   du tableau de bord.
 
+### Thème « Nuit gourmande » (8 décembre)
+
+Direction C retenue par l'équipe parmi trois maquettes. Thème sombre unique (il ne
+dépend pas du réglage de la machine qui projette) : nuit #13111C, citron #B8F25B pour
+l'action, violet #A99BFF, pêche et abricot pour l'urgence ; titres en Sora, texte en
+Manrope (auto-hébergées, OFL). Animations en CSS seul (`design/styles.css`) : cartes en
+verre dépoli qui apparaissent en cascade, compteurs qui défilent jusqu'à leur valeur,
+anneaux de fraîcheur qui se remplissent selon l'urgence, bordure aurore autour de la
+suggestion et du formulaire de génération, halo violet qui respire. Tout s'arrête si
+l'utilisateur préfère moins de mouvement. Contrastes vérifiés par les tests (texte
+>= 4,5:1 ; libellé sombre imposé sur les boutons citron, 14:1).
+
 ### Écarts du 5 décembre réglés le 8 décembre
 
 Liste de `docs/generation-contrat-frontend.md`, section 8 :

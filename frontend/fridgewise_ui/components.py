@@ -2,7 +2,8 @@
 
 Sécurité (OWASP, XSS) : aucun texte venant de l'utilisateur ou du LLM ne passe
 par ``unsafe_allow_html`` ni ``st.html``. Les seuls ``st.html`` de ce module
-contiennent du balisage statique écrit ici (squelettes de chargement).
+contiennent du balisage statique écrit ici : squelettes de chargement, et les
+compteurs et anneaux de ``design/markup.py`` (entiers et libellés du code).
 
 Animations : les conteneurs reçoivent une clé ``fw-*`` ; ``design/styles.css``
 cible ces classes stables (``.st-key-fw-*``).
@@ -14,6 +15,7 @@ import re
 
 import streamlit as st
 
+from fridgewise_ui.design.markup import CountTone, count_html, ring_html
 from fridgewise_ui.design.tokens import (
     LOCATIONS,
     expiry_detail,
@@ -22,7 +24,7 @@ from fridgewise_ui.design.tokens import (
 )
 from fridgewise_ui.navigation import get_spec
 from fridgewise_ui.recipes import generation_hint, provider_label
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import GAP, escape_md, spaced
 
 _KEY_SAFE = re.compile(r"[^a-zA-Z0-9_-]")
 
@@ -91,13 +93,19 @@ def food_card(
     status_key = expiry_status if expiry_status in {"expired", "expiring_soon", "ok"} else "unknown"
     card = st.container(border=True, key=f"fw-card-{status_key}-{_safe_key(uid)}", gap="xsmall")
     with card:
-        top = st.container(horizontal=True, vertical_alignment="center", gap="small")
-        top.markdown(f"**{escape_md(name)}**")
-        top.space("stretch")
-        with top:
-            st.badge(style.label, icon=style.icon, color=style.color)
-
-        st.markdown(f"### {format_quantity(quantity, unit)}")
+        row = st.container(horizontal=True, vertical_alignment="center", gap="medium", wrap=False)
+        with row:
+            st.html(
+                ring_html(expiry_status, days_until_expiry, expiry_is_estimated), width="content"
+            )
+            info = st.container(gap="xxsmall")
+        with info:
+            top = st.container(horizontal=True, vertical_alignment="center", gap="small")
+            top.markdown(f"**{escape_md(name)}**")
+            top.space("stretch")
+            with top:
+                st.badge(style.label, icon=style.icon, color=style.color)
+            st.markdown(f"### {format_quantity(quantity, unit)}")
 
         details = []
         if location in LOCATIONS:
@@ -106,14 +114,17 @@ def food_card(
         if category:
             details.append(escape_md(category))
         details.append(f":material/event: {expiry_detail(days_until_expiry, expiry_is_estimated)}")
-        st.caption("  ·  ".join(details))
+        st.caption(spaced(details))
     return card
 
 
-def stat_tile(label: str, value: str | int, *, icon: str, help: str | None = None) -> None:
-    """Tuile de statistique (compteurs du tableau de bord)."""
-    with st.container(key=f"fw-stat-{_safe_key(label)}"):
-        st.metric(label, value, icon=icon, help=help, border=True)
+def stat_tile(
+    label: str, value: int, *, icon: str, tone: CountTone = "plain", help: str | None = None
+) -> None:
+    """Tuile de statistique : libellé, puis nombre qui défile jusqu'à sa valeur."""
+    with st.container(key=f"fw-stat-{_safe_key(label)}", gap="xxsmall"):
+        st.markdown(f":gray[{icon} {escape_md(label)}]", help=help)
+        st.html(count_html(value, tone, label))
 
 
 # --- États --------------------------------------------------------------------
@@ -161,9 +172,9 @@ def connection_status() -> None:
     if label == "simulé":
         st.caption(":material/science: Backend simulé (données fictives)")
     elif _backend_reachable(label):
-        st.caption(f":green[:material/cloud_done:] Backend connecté · `{label}`")
+        st.caption(f":green[:material/cloud_done:] Backend connecté{GAP}`{label}`")
     else:
-        st.caption(f":red[:material/cloud_off:] Backend injoignable · `{label}`")
+        st.caption(f":red[:material/cloud_off:] Backend injoignable{GAP}`{label}`")
 
 
 def show_api_error(error) -> None:

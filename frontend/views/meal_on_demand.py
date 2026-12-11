@@ -29,7 +29,7 @@ from fridgewise_ui.recipes import (
     TIME_CHOICES,
     build_generate,
 )
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import escape_md, spaced
 
 
 def _local_now() -> datetime:
@@ -87,7 +87,7 @@ with st.container(border=True, key="fw-card-generate"):
     if profile.dietary_preferences:
         notes.append(", ".join(profile.dietary_preferences[:5]))
     if notes:
-        st.caption(f":material/person: Votre profil s'applique : {escape_md(' · '.join(notes))}")
+        st.caption(f":material/person: Votre profil s'applique : {escape_md(spaced(notes))}")
     if urgent:
         st.caption(f":material/schedule: En priorité : {escape_md(', '.join(urgent))}")
     generate = st.button(
@@ -145,4 +145,4 @@ if recent:
             details.append(f"{summary.ingredient_count} ingrédient(s)")
             if summary.missing_count:
                 details.append(f"{summary.missing_count} à acheter")
-            st.caption(escape_md(" · ".join(details)))
+            st.caption(escape_md(spaced(details)))

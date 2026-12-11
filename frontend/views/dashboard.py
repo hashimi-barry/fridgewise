@@ -30,7 +30,7 @@ from fridgewise_ui.inventory import summarize
 from fridgewise_ui.recipes import MEAL_LABELS
 from fridgewise_ui.shopping import split
 from fridgewise_ui.state import get_auth
-from fridgewise_ui.text import escape_md
+from fridgewise_ui.text import escape_md, spaced
 
 DEFAULT_TZ = "America/Toronto"
 
@@ -89,7 +89,7 @@ def suggestion_card(urgent_names: list[str]) -> None:
             details = [f"{len(recipe.ingredients)} ingrédient(s)"]
             if recipe.prep_minutes:
                 details.insert(0, f"{recipe.prep_minutes} min")
-            st.caption(escape_md(" · ".join(details)))
+            st.caption(escape_md(spaced(details)))
         if error is not None:
             st.warning("Suggestion indisponible pour le moment.", icon=":material/cloud_off:")
             show_generation_error(error)
@@ -124,7 +124,8 @@ name = greeting_name(profile.display_name, auth.user.email if auth else None)
 
 with st.container(key="fw-header", gap="xxsmall"):
     st.caption("TABLEAU DE BORD")
-    st.title(f"{moment.greeting}{', ' + escape_md(name) if name else ''} !")
+    # espace insécable avant « ! » (typographie française : jamais seul en début de ligne)
+    st.title(f"{moment.greeting}{', ' + escape_md(name) if name else ''}\u00a0!")
     st.markdown(f":gray[C'est l'heure du {moment.label}.]")
 
 if not items:
@@ -144,9 +145,9 @@ summary = summarize(items)
 stats = st.grid("auto", min_column_width=150, key="fw-grid-dashboard-stats")
 with stats:
     stat_tile("En stock", summary.total, icon=":material/inventory_2:")
-    stat_tile("Bientôt périmés", summary.expiring_soon, icon=":material/schedule:")
-    stat_tile("Expirés", summary.expired, icon=":material/error:")
-    stat_tile("À acheter", len(to_buy), icon=":material/shopping_cart:")
+    stat_tile("Bientôt périmés", summary.expiring_soon, icon=":material/schedule:", tone="warn")
+    stat_tile("Expirés", summary.expired, icon=":material/error:", tone="alert")
+    stat_tile("À acheter", len(to_buy), icon=":material/shopping_cart:", tone="accent")
 
 st.subheader("À consommer en priorité")
 if urgent:
