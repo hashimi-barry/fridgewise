@@ -22,6 +22,7 @@ from fridgewise_ui.contracts.auth import AuthSession
 # --- Clés de session (source unique) ---------------------------------------
 AUTH = "auth"  # AuthSession | None
 PENDING_EXTRACTION = "pending_extraction"  # produits extraits en attente de confirmation
+CONFIRM_WORK = "confirm_work"  # lignes de l'écran de confirmation (fusions comprises)
 CURRENT_RECIPE = "current_recipe"  # identifiant de la recette ouverte dans la vue Recette
 RECIPE_TRACE = "recipe_trace"  # (id de recette, GenerationInfo) de la dernière génération
 TARGET_RESULT = "target_result"  # dernier résultat du plat ciblé et articles déjà ajoutés
@@ -37,6 +38,7 @@ MOCK_BACKEND = "mock_backend"
 _DEFAULTS: dict[str, Any] = {
     AUTH: None,
     PENDING_EXTRACTION: None,
+    CONFIRM_WORK: None,
     CURRENT_RECIPE: None,
     RECIPE_TRACE: None,
     TARGET_RESULT: None,
@@ -101,6 +103,13 @@ def open_recipe(recipe_id: str, trace: Any = None) -> None:
     """Recette à afficher dans la vue Recette, avec la trace de sa génération si connue."""
     st.session_state[CURRENT_RECIPE] = recipe_id
     st.session_state[RECIPE_TRACE] = (recipe_id, trace) if trace is not None else None
+
+
+def forget_suggestion(recipe_id: str) -> None:
+    """Efface la suggestion du tableau de bord si c'est cette recette (préparée ou écartée)."""
+    suggestion = st.session_state.get(SUGGESTION)
+    if getattr(getattr(suggestion, "recipe", None), "id", None) == recipe_id:
+        st.session_state[SUGGESTION] = None
 
 
 def open_dialog(kind: str, target: str | None = None) -> None:

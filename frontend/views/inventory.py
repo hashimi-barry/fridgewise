@@ -162,11 +162,11 @@ def _consume_dialog(item: InventoryItem) -> None:
         required=True,
         key=f"portion-{item.id}",
     )
-    remaining = remaining_after(item.quantity, PORTIONS[portion_label])
+    remaining = remaining_after(item.quantity, PORTIONS[portion_label], item.unit)
     if remaining == 0:
         st.caption("L'aliment sera retiré de l'inventaire.")
     else:
-        st.caption(f"Il restera {format_quantity(remaining, item.unit)}.")
+        st.caption(f"Il restera {format_quantity(remaining, item.unit)}")
     if st.button("Confirmer", type="primary", width="stretch", key=f"consume-ok-{item.id}"):
         try:
             if remaining == 0:
@@ -181,7 +181,7 @@ def _consume_dialog(item: InventoryItem) -> None:
         _done(
             f"« {item.name} » terminé et retiré."
             if remaining == 0
-            else f"« {item.name} » : il reste {format_quantity(remaining, item.unit)}."
+            else f"« {item.name} » : il reste {format_quantity(remaining, item.unit)}"
         )
 
 

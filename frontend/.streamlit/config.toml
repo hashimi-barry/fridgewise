@@ -2,9 +2,10 @@
 # Aucun secret ici : l'URL du backend passera par une variable d'environnement (pièce 2).
 
 [server]
-# Taille maximale d'un fichier téléversé, en Mo, alignée sur /ai/extract (5 Mo).
+# Taille maximale d'un fichier téléversé, en Mo. /ai/extract n'accepte que 5 Mo : une photo plus
+# lourde est réduite par le frontend (fridgewise_ui/extraction.py, prepare_image) avant l'envoi.
 # Le backend revalide type et taille de toute façon.
-maxUploadSize = 5
+maxUploadSize = 25
 # Sert frontend/static/ sous app/static/ (polices auto-hébergées).
 enableStaticServing = true
 

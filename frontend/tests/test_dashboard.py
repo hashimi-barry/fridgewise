@@ -143,3 +143,61 @@ def test_vrai_backend_tableau_de_bord(monkeypatch):
     at = _dashboard(monkeypatch, LIVE_URL)
     assert shows(at, "Tableau de bord")
     assert stats(at)["En stock"] > 0
+
+
+# --- Textes et suggestion (corrections du 10 décembre) ----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("hour", "phrase"),
+    [
+        (8, "du déjeuner"),
+        (12, "du dîner"),
+        (16, "de la collation"),
+        (19, "du souper"),
+        (22, "de la collation"),
+    ],
+)
+def test_phrase_du_moment_s_accorde(hour, phrase):
+    assert meal_moment(datetime(2026, 12, 10, hour)).phrase == phrase
+
+
+def _item(name, status, days):
+    from fridgewise_ui.contracts import InventoryItem
+
+    return InventoryItem.model_validate({
+        "id": f"00000000-0000-0000-0000-{abs(hash((name, days))) % 10**12:012d}", "name": name,
+        "category": "autre", "category_label": "Autre", "quantity": 1, "unit": "unit",
+        "expiry_status": status, "days_until_expiry": days, "expiry_is_estimated": False,
+        "expiry_date": None, "source": "manual",
+        "created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-01T00:00:00Z",
+    })  # fmt: skip
+
+
+def test_noms_a_utiliser_sans_doublon_ni_perime():
+    from fridgewise_ui.dashboard import unique_names
+
+    items = [
+        _item("Rôti de palette", "expiring_soon", 0),
+        _item("rôti de palette ", "expiring_soon", 0),
+        _item("Lait périmé", "expired", -2),
+        _item("Baguette", "expiring_soon", 2),
+        _item("Riz", "ok", 300),
+    ]
+    assert unique_names(items) == ["Rôti de palette", "Baguette"]
+    assert unique_names(items, limit=1) == ["Rôti de palette"]
+    assert unique_names([_item("Lait périmé", "expired", -2)]) == []
+
+
+def test_suggestion_oubliee_apres_preparation(monkeypatch):
+    """Une recette préparée ou écartée ne doit plus rester proposée sur le tableau de bord."""
+    from types import SimpleNamespace
+
+    from fridgewise_ui import state
+
+    store: dict = {state.SUGGESTION: SimpleNamespace(recipe=SimpleNamespace(id="r1"))}
+    monkeypatch.setattr(state.st, "session_state", store)
+    state.forget_suggestion("autre")
+    assert store[state.SUGGESTION] is not None
+    state.forget_suggestion("r1")
+    assert store[state.SUGGESTION] is None
